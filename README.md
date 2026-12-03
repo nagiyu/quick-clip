@@ -10,10 +10,8 @@
 
 ### デプロイの段取りを足す
 
-アプリと、アプリのスタックは置いた。デプロイに要る次のものが、まだ無い。
+ロールの権限と、`deploy.yml` の段取りは入れた。デプロイに要る次のものが、まだ無い。
 
-- `infra/lib/github-actions-stack.ts` のロールに、デプロイが使う権限 (イメージの push など)
-- `deploy.yml` に、ロールのデプロイの後の段取り (イメージのビルドと push、アプリのスタックのデプロイ、デプロイ後の確認)
 - 版をどの `package.json` で持つかを決め、「ブランチとリリース」に書く。今は、web・batch・lambda などの `package.json` がそれぞれ版を持つ
 
 ### AWS と Environment
@@ -26,7 +24,7 @@
     - パラメータ `BootstrapVersion` は既定のまま
     - 「機能」で、IAM のカスタム名の承認 (`CAPABILITY_NAMED_IAM`) にチェックを入れる
     - ロール `<リポジトリ名>-github-actions-dev` と `-pr` ができる (サービス名ではなく、リポジトリ名から作られる)
-3. Settings → Environments に `dev` を作り、変数 `AWS_ROLE_ARN` に dev のロールの ARN を置く
+3. Settings → Environments に `dev` を作り、変数 `AWS_ROLE_ARN` に dev のロールの ARN を置く。変数 `VAST_TAG_URL` に、動画広告の VAST タグの URL を置く (web のイメージのビルドで埋め込まれる。空なら広告を出さない)
 4. Settings → Secrets and variables → Actions → Variables (リポジトリの変数) に、`AWS_PR_ROLE_ARN` として pr のロールの ARN を置く。PR の Docker のビルドが、public ECR へのログインに使う。PR のジョブは Environment を使わないので、Environment ではなくリポジトリの変数にする
 5. prod も、prod のアカウントで 1〜3 を同じように行う (`env=prod`、Environment `prod`)。pr のロールは dev のアカウントにだけできる
 6. Actions から `deploy` を手で起動し、`mode: diff` で、変数とロールが正しいことを確かめる
