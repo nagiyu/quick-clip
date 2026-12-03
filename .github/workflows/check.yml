@@ -100,6 +100,11 @@ jobs:
       run:
         shell: bash
 
+    # public ECR へのログインに、PR 用のロールを引き受けるため
+    permissions:
+      contents: read
+      id-token: write
+
     strategy:
       # 1 つのイメージの失敗で、ほかの結果が見えなくならないようにする
       fail-fast: false
@@ -120,7 +125,12 @@ jobs:
         working-directory: ${{ matrix.dir }}
         run: echo "app-version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
-      # PR 用のロールはまだ無いので、public ECR へはログインせずにビルドする (ログインの失敗は警告にとどまり、匿名の pull で続く)
+      # 匿名の pull の枠は送信元の IP ごとで、共有のランナーでは他者に使い切られるため、ログインしてアカウントの枠を使う
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PR_ROLE_ARN }}
+          aws-region: us-east-1
+
       - uses: nagiyu/nagiyu-workflows/.github/actions/build-docker-image@v0.7.0
         with:
           dockerfile: ${{ matrix.dir }}/Dockerfile
