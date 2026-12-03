@@ -1,0 +1,41 @@
+{
+  "name": "@nagiyu/infra-service-template",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AWS CDK Infrastructure of the service",
+  "main": "bin/app.js",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "lint": "eslint 'bin/**/*.ts' 'lib/**/*.ts'",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "cdk": "npx cdk",
+    "synth": "npx cdk synth",
+    "deploy": "npx cdk deploy",
+    "deploy:dev": "npx cdk deploy --context env=dev --all",
+    "deploy:prod": "npx cdk deploy --context env=prod --all",
+    "diff": "npx cdk diff",
+    "diff:dev": "npx cdk diff --context env=dev",
+    "diff:prod": "npx cdk diff --context env=prod"
+  },
+  "dependencies": {
+    "@nagiyu/infra-common": "^0.4.0",
+    "aws-cdk-lib": "^2.277.0",
+    "constructs": "^10.6.0",
+    "source-map-support": "^0.5.21"
+  },
+  "devDependencies": {
+    "@nagiyu/eslint-config": "^0.1.1",
+    "@types/node": "^26",
+    "aws-cdk": "^2.1143.0",
+    "eslint": "^10.4.1",
+    "prettier": "^3.7.4",
+    "ts-node": "^10.9.2",
+    "typescript": "^6"
+  },
+  "engines": {
+    "node": ">=26.0.0",
+    "npm": ">=10.0.0"
+  }
+}

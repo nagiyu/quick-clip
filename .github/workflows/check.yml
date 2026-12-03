@@ -1,0 +1,44 @@
+name: check
+
+# develop と master に入る前に、infra/ を確かめる。
+# infra/ は別の npm プロジェクトなので、ジョブを分けて、lint・整形・ビルドと CDK のテンプレートが合成できるかを確かめる。
+# アプリの検査 (lint・整形・テスト・ビルド・Docker のビルド・E2E) は、アプリの置き方に依るので、サービスの側で足す
+on:
+  pull_request:
+    branches: [develop, master]
+
+permissions:
+  contents: read
+
+# 同じ PR の古いコミットに対する検査は要らないので、新しい run が来たら打ち切る
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  infra:
+    runs-on: ubuntu-latest
+
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: infra
+
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      # ビルド後の dist/ を prettier が拾って落ちるため、ビルドより前に流す
+      - run: npm run lint
+      - if: success() || failure()
+        run: npm run format:check
+      - if: success() || failure()
+        run: npm run build
+      # AWS の認証なしで合成できる
+      - if: success() || failure()
+        run: |
+          npm run synth -- --context env=dev --quiet
+          npm run synth -- --context env=prod --quiet
+
