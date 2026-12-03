@@ -1,10 +1,33 @@
 name: deploy
 
 # サービスを AWS の dev か prod へデプロイする。
+# master への push は prod へ、develop と integration/** への push は dev へデプロイする。
 # 手で起動するときは、環境と、差分を見るだけ (diff) かデプロイまで行う (deploy) かを選ぶ。
 # どちらでも、先に cdk diff で何が変わるかをログに残す。
+# このファイル自体の変更でも走らせる。直したワークフローが動くことを、その場で確かめるため。
 # テンプレートのリポジトリ (nagiyu-service-template) には、デプロイ先が無いので走らせない
 on:
+  push:
+    branches:
+      - develop
+      - integration/**
+      - master
+    # デプロイする資材に関わらないものだけを外す
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      # core・web・batch・lambda のテストと、その設定 (イメージには入らない)
+      - '*/tests/**'
+      - 'lambda/*/tests/**'
+      - '*/jest.config.ts'
+      - 'lambda/*/jest.config.ts'
+      - 'web/playwright.config.ts'
+      - '.github/workflows/check.yml'
+      - '.github/workflows/docs-sources.yml'
+      - '.github/workflows/npm-weekly-check.yml'
+      - '.github/pull_request_template.md'
+      - 'CODEOWNERS'
+      - '*_LICENSE'
   workflow_dispatch:
     inputs:
       environment:
