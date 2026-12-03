@@ -1,30 +1,10 @@
 name: deploy
 
 # サービスを AWS の dev か prod へデプロイする。
-# master への push は prod へ、develop と integration/** への push は dev へデプロイする。
 # 手で起動するときは、環境と、差分を見るだけ (diff) かデプロイまで行う (deploy) かを選ぶ。
 # どちらでも、先に cdk diff で何が変わるかをログに残す。
-# テンプレートが持つのは、diff と、GitHub Actions 用のロールのデプロイまで。
-# イメージのビルドと push、アプリのスタックのデプロイ、デプロイ後の確認は、アプリの置き方に依るので、サービスの側で、ロールのデプロイの後に足す。
-# このファイル自体の変更でも走らせる。直したワークフローが動くことを、その場で確かめるため。
 # テンプレートのリポジトリ (nagiyu-service-template) には、デプロイ先が無いので走らせない
 on:
-  push:
-    branches:
-      - develop
-      - integration/**
-      - master
-    # デプロイする資材に関わらないものだけを外す。
-    # アプリのテストとその設定は、アプリの置き方で場所が変わるので、サービスの側で足す
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - '.github/workflows/check.yml'
-      - '.github/workflows/docs-sources.yml'
-      - '.github/workflows/npm-weekly-check.yml'
-      - '.github/pull_request_template.md'
-      - 'CODEOWNERS'
-      - '*_LICENSE'
   workflow_dispatch:
     inputs:
       environment:
@@ -54,6 +34,9 @@ env:
   STACK_PREFIX: NagiyuQuickClip
   ENVIRONMENT: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) }}
   STACK_SUFFIX: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) == 'prod' && 'Prod' || 'Dev' }}
+  # push するタグと CDK が指すタグを同じ値にするため、全ジョブで共有する。
+  # CDK はどのスタックを扱うときもアプリ全体を合成するので、diff と ECR だけの deploy にも要る
+  IMAGE_TAG: ${{ github.sha }}
 
 # 同じ環境のスタックを同時に更新しない。CDK のデプロイを途中で止めるとスタックが更新中のまま残るので、
 # 実行中の run は完走させ、待機中は最新の run だけを残す
@@ -81,9 +64,15 @@ jobs:
 
     outputs:
       environment: ${{ env.ENVIRONMENT }}
+      # CDK に渡す APP_VERSION は web の版。イメージの版は、build でそれぞれのワークスペースから読む
+      web-version: ${{ steps.get-version.outputs.web }}
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Get web version from package.json
+        id: get-version
+        run: echo "web=$(node -p "require('./web/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - run: npm ci
         working-directory: infra
@@ -95,12 +84,27 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      # Lambda と Batch は、シークレットの値を環境変数に持つ。デプロイと同じ値を渡さないと、差分に仮の値が出る
+      - name: Fetch secrets from Secrets Manager
+        uses: aws-actions/aws-secretsmanager-get-secrets@v2
+        with:
+          secret-ids: |
+            NEXTAUTH_SECRET,nagiyu-auth-nextauth-secret-${{ env.ENVIRONMENT }}
+            OPENAI_API_KEY,nagiyu-quick-clip-openai-api-key-${{ env.ENVIRONMENT }}
+          parse-json-secrets: true
+
       # cdk diff は、スタックを指定しなければ全部のスタックを比べる
       - name: Diff all stacks
         working-directory: infra
-        run: npm run cdk -- diff --context env="$ENVIRONMENT"
+        env:
+          APP_VERSION: ${{ steps.get-version.outputs.web }}
+        run: |
+          npm run cdk -- diff \
+            --context env="$ENVIRONMENT" \
+            --context nextAuthSecret="$NEXTAUTH_SECRET" \
+            --context openAiApiKey="$OPENAI_API_KEY_APIKEY"
 
-  infrastructure-roles:
+  infrastructure-base:
     needs: diff
     if: github.event_name == 'push' || inputs.mode == 'deploy'
     runs-on: ubuntu-latest
@@ -125,12 +129,162 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # ロールのスタックを先にデプロイする。権限を足したとき、同じ run の後続のジョブ (イメージの push など) から効かせるため
-      - name: Deploy GitHub Actions roles stack
+      # ロールのスタックを先にデプロイする。権限を足したとき、同じ run の後続のジョブ (イメージの push など) から効かせるため。
+      # イメージの push より前に要る ECR と、イメージに依らないシークレットとデータの置き場も、ここでデプロイする
+      - name: Deploy GitHub Actions roles and base stacks
         working-directory: infra
         run: |
           npm run cdk -- deploy \
             "${STACK_PREFIX}GitHubActions${STACK_SUFFIX}" \
+            "${STACK_PREFIX}Secrets${STACK_SUFFIX}" \
+            "${STACK_PREFIX}Storage${STACK_SUFFIX}" \
+            "${STACK_PREFIX}DynamoDB${STACK_SUFFIX}" \
+            "${STACK_PREFIX}ECR${STACK_SUFFIX}" \
             --context env="$ENVIRONMENT" \
             --require-approval never
 
+  build:
+    needs: [diff, infrastructure-base]
+    name: build (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    environment: ${{ needs.diff.outputs.environment }}
+
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    defaults:
+      run:
+        shell: bash
+
+    strategy:
+      matrix:
+        # dir はワークスペースの置き場所。4 つのリポジトリは同じ ECR のスタックにあり、出力の名前で見分ける
+        include:
+          - { name: web, dir: web, output-key: RepositoryUri }
+          - { name: batch, dir: batch, output-key: BatchRepositoryUri }
+          - { name: lambda-clip, dir: lambda/clip, output-key: ClipLambdaRepositoryUri }
+          - { name: lambda-zip, dir: lambda/zip, output-key: ZipLambdaRepositoryUri }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # 版は、イメージごとに、そのワークスペースの package.json で持つ
+      - name: Get version from package.json
+        id: get-version
+        working-directory: ${{ matrix.dir }}
+        run: echo "app-version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Get ECR repository from CDK stack
+        id: ecr
+        uses: nagiyu/nagiyu-workflows/.github/actions/get-stack-output@v0.7.0
+        with:
+          stack-name: ${{ env.STACK_PREFIX }}ECR${{ env.STACK_SUFFIX }}
+          output-key: ${{ matrix.output-key }}
+          region: ${{ env.AWS_REGION }}
+
+      # 動画広告の VAST タグの URL は、web のクライアントのコードにビルドのときに埋め込まれる。
+      # 値は Environment の変数 VAST_TAG_URL に置く。空なら広告を出さない
+      - name: Build and push Docker image
+        uses: nagiyu/nagiyu-workflows/.github/actions/push-ecr-image@v0.7.0
+        with:
+          repository-uri: ${{ steps.ecr.outputs.value }}
+          dockerfile: ${{ matrix.dir }}/Dockerfile
+          build-args: |
+            APP_VERSION=${{ steps.get-version.outputs.app-version }}
+            ${{ matrix.name == 'web' && format('NEXT_PUBLIC_VAST_TAG_URL={0}', vars.VAST_TAG_URL) || '' }}
+          tags: |
+            ${{ env.IMAGE_TAG }}
+
+  infrastructure-app:
+    needs: [diff, build]
+    runs-on: ubuntu-latest
+    environment: ${{ needs.diff.outputs.environment }}
+
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+        working-directory: infra
+      - run: npm run build
+        working-directory: infra
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Fetch secrets from Secrets Manager
+        uses: aws-actions/aws-secretsmanager-get-secrets@v2
+        with:
+          secret-ids: |
+            NEXTAUTH_SECRET,nagiyu-auth-nextauth-secret-${{ env.ENVIRONMENT }}
+            OPENAI_API_KEY,nagiyu-quick-clip-openai-api-key-${{ env.ENVIRONMENT }}
+          parse-json-secrets: true
+
+      # 先のジョブでデプロイしたスタックも含めて、全部をデプロイする (変わっていなければ何もしない)
+      - name: Deploy all stacks
+        working-directory: infra
+        env:
+          APP_VERSION: ${{ needs.diff.outputs.web-version }}
+        run: |
+          npm run cdk -- deploy --all \
+            --context env="$ENVIRONMENT" \
+            --context nextAuthSecret="$NEXTAUTH_SECRET" \
+            --context openAiApiKey="$OPENAI_API_KEY_APIKEY" \
+            --require-approval never
+
+  verify:
+    needs: [diff, infrastructure-app]
+    runs-on: ubuntu-latest
+    environment: ${{ needs.diff.outputs.environment }}
+
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Get CloudFront domain
+        id: cloudfront
+        uses: nagiyu/nagiyu-workflows/.github/actions/get-stack-output@v0.7.0
+        with:
+          stack-name: ${{ env.STACK_PREFIX }}CloudFront${{ env.STACK_SUFFIX }}
+          output-key: DistributionDomainName
+          region: ${{ env.AWS_REGION }}
+
+      - name: Health check
+        uses: nagiyu/nagiyu-workflows/.github/actions/health-check@v0.7.0
+        with:
+          base-url: https://${{ steps.cloudfront.outputs.value }}
+
+      - name: Write deployment summary
+        env:
+          WEB_VERSION: ${{ needs.diff.outputs.web-version }}
+          CF_DOMAIN: ${{ steps.cloudfront.outputs.value }}
+        run: |
+          {
+            echo "## Deployment Summary"
+            echo ""
+            echo "- **Environment**: $ENVIRONMENT"
+            echo "- **Web Version**: $WEB_VERSION"
+            echo "- **Image Tag**: \`$IMAGE_TAG\`"
+            echo "- **CloudFront Domain**: $CF_DOMAIN"
+          } >> "$GITHUB_STEP_SUMMARY"
