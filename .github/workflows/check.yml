@@ -1,8 +1,7 @@
 name: check
 
-# develop と master に入る前に、infra/ を確かめる。
-# infra/ は別の npm プロジェクトなので、ジョブを分けて、lint・整形・ビルドと CDK のテンプレートが合成できるかを確かめる。
-# アプリの検査 (lint・整形・テスト・ビルド・Docker のビルド・E2E) は、アプリの置き方に依るので、サービスの側で足す
+# develop と master に入る前に、アプリ (core・web・batch・lambda) の lint・整形・テスト・ビルドと、Docker のビルドと、E2E を確かめる。
+# infra/ は別の npm プロジェクトなので、ジョブを分けて、lint・整形・ビルドと CDK のテンプレートが合成できるかを確かめる
 on:
   pull_request:
     branches: [develop, master]
@@ -16,6 +15,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    # E2E と同じ OS・Node で検査するため、共通イメージの上で動かす
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    # コンテナのジョブでは run の既定のシェルが sh になり、bash の構文が通らない
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      # ビルド後の dist/ と .next/ を prettier が拾わないよう、ビルドより前に流す。
+      # lint が落ちても後続を流し、1 回の run で全部の結果が見えるようにする
+      - run: npm run lint
+      - if: success() || failure()
+        run: npm run format:check
+      # web・batch・lambda/clip は core のビルド成果物を参照するため、テストとビルドの前に作る
+      - id: build-core
+        if: success() || failure()
+        run: npm run build --workspace=@nagiyu/quick-clip-core
+      # カバレッジのしきい値 (各 jest.config.ts) を下回ると、ここで落ちる。
+      # core のビルドが落ちたときにテストまで走らせると、原因ではない失敗が増えるため止める
+      - if: (success() || failure()) && steps.build-core.outcome == 'success'
+        run: npm run test:coverage --workspace=@nagiyu/quick-clip-core
+      - if: (success() || failure()) && steps.build-core.outcome == 'success'
+        run: npm run test:coverage --workspace=@nagiyu/quick-clip-web
+      - if: (success() || failure()) && steps.build-core.outcome == 'success'
+        run: npm run test:coverage --workspace=@nagiyu/quick-clip-batch
+      - if: (success() || failure()) && steps.build-core.outcome == 'success'
+        run: npm run test:coverage --workspace=@nagiyu/quick-clip-lambda-clip
+      - if: (success() || failure()) && steps.build-core.outcome == 'success'
+        run: npm run test:coverage --workspace=@nagiyu/quick-clip-lambda-zip
+      - if: (success() || failure()) && steps.build-core.outcome == 'success'
+        run: npm run build --workspace=@nagiyu/quick-clip-web
+      - if: (success() || failure()) && steps.build-core.outcome == 'success'
+        run: npm run build --workspace=@nagiyu/quick-clip-batch
+      - if: (success() || failure()) && steps.build-core.outcome == 'success'
+        run: npm run build --workspace=@nagiyu/quick-clip-lambda-clip
+      - if: (success() || failure()) && steps.build-core.outcome == 'success'
+        run: npm run build --workspace=@nagiyu/quick-clip-lambda-zip
+
   infra:
     runs-on: ubuntu-latest
 
@@ -38,7 +82,126 @@ jobs:
         run: npm run build
       # AWS の認証なしで合成できる
       - if: success() || failure()
+        env:
+          IMAGE_TAG: synth
         run: |
           npm run synth -- --context env=dev --quiet
           npm run synth -- --context env=prod --quiet
 
+  docker-build:
+    name: docker-build (${{ matrix.name }})
+    runs-on: ubuntu-latest
+
+    # 他の検査と同じ実行環境で確かめるため、共通イメージの上で動かす。docker のデーモンはランナーのものを使う
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    defaults:
+      run:
+        shell: bash
+
+    # public ECR へのログインに、PR 用のロールを引き受けるため
+    permissions:
+      contents: read
+      id-token: write
+
+    strategy:
+      # 1 つのイメージの失敗で、ほかの結果が見えなくならないようにする
+      fail-fast: false
+      matrix:
+        # dir はワークスペースの置き場所。イメージのタグに / を使えないため、name を別に持つ
+        include:
+          - { name: web, dir: web }
+          - { name: batch, dir: batch }
+          - { name: lambda-clip, dir: lambda/clip }
+          - { name: lambda-zip, dir: lambda/zip }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # 版は、イメージごとに、そのワークスペースの package.json で持つ
+      - name: Get version from package.json
+        id: get-version
+        working-directory: ${{ matrix.dir }}
+        run: echo "app-version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      # 匿名の pull の枠は送信元の IP ごとで、共有のランナーでは他者に使い切られるため、ログインしてアカウントの枠を使う
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PR_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - uses: nagiyu/nagiyu-workflows/.github/actions/build-docker-image@v0.7.0
+        with:
+          dockerfile: ${{ matrix.dir }}/Dockerfile
+          image-tag: ${{ github.event.repository.name }}-${{ matrix.name }}-check
+          build-args: APP_VERSION=${{ steps.get-version.outputs.app-version }}
+
+  e2e:
+    name: e2e (${{ matrix.project }})
+    runs-on: ubuntu-latest
+
+    # ブラウザと OS の依存を実行のたびに apt で取ると、ランナーの置き場所で数十分止まるため、前もって入れたイメージの上で動かす。
+    # WebKit は使うデバイスのジョブだけに入れる
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:${{ startsWith(matrix.project, 'webkit-') && 'webkit' || 'chromium' }}-v3
+
+    defaults:
+      run:
+        shell: bash
+
+    strategy:
+      # 1 デバイスの失敗で他のデバイスの結果とレポートが失われないようにする
+      fail-fast: false
+      matrix:
+        project: [chromium-mobile, chromium-desktop, webkit-mobile]
+
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run build --workspace=@nagiyu/quick-clip-core
+      - run: npm run build --workspace=@nagiyu/quick-clip-web
+
+      # イメージのブラウザは Playwright の版ごとに置き場所が決まる。ずれるとテストがブラウザを見つけられず、原因が分かりにくい落ち方をするため、先に確かめる
+      - name: Verify Playwright version matches CI image
+        env:
+          BROWSER: ${{ startsWith(matrix.project, 'webkit-') && 'webkit' || 'chromium' }}
+        run: |
+          set -euo pipefail
+
+          # --dry-run は、インストールされた @playwright/test が要求するブラウザの置き場所を、取得せずに出力する
+          locations="$(npx playwright install --dry-run "$BROWSER" | sed -n 's/^ *Install location: *//p')"
+          if [[ -z "$locations" ]]; then
+            echo "::error::Playwright が要求するブラウザの置き場所を読み取れませんでした"
+            exit 1
+          fi
+
+          missing=0
+          while IFS= read -r location; do
+            if [[ ! -d "$location" ]]; then
+              echo "::error::${location} がイメージにありません。イメージの Playwright と package.json の @playwright/test の版がずれています。@playwright/test の版を、イメージの版にそろえてください。"
+              missing=1
+            fi
+          done <<< "$locations"
+          exit "$missing"
+
+      # デバイスの絞り込みは、共通の Playwright 設定が PROJECT 環境変数で行う
+      - name: Run Playwright tests
+        env:
+          CI: true
+          PROJECT: ${{ matrix.project }}
+        run: npm run test:e2e --workspace=@nagiyu/quick-clip-web
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ matrix.project }}
+          path: web/playwright-report/
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ matrix.project }}
+          path: web/test-results/
+          retention-days: 30

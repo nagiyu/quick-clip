@@ -45,3 +45,10 @@ next-env.d.ts
 /playwright-report/
 /playwright/.cache/
 /screenshots/
+
+# web の E2E の結果。上の Playwright の決まりはルートの直下だけに掛かる
+/web/test-results/
+/web/playwright-report/
+
+# 上の決まりに掛かるが、手で書いて管理しているもの (環境変数の見本)
+!.env*.example
