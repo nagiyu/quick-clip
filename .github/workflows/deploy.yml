@@ -51,7 +51,7 @@ permissions:
 env:
   AWS_REGION: us-east-1
   # スタック名の接頭辞。infra/lib/service.ts の stackPrefix と同じ値にそろえる
-  STACK_PREFIX: NagiyuServiceTemplate
+  STACK_PREFIX: NagiyuQuickClip
   ENVIRONMENT: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) }}
   STACK_SUFFIX: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) == 'prod' && 'Prod' || 'Dev' }}
 

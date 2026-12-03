@@ -82,6 +82,8 @@ jobs:
         run: npm run build
       # AWS の認証なしで合成できる
       - if: success() || failure()
+        env:
+          IMAGE_TAG: synth
         run: |
           npm run synth -- --context env=dev --quiet
           npm run synth -- --context env=prod --quiet
