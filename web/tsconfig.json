@@ -1,0 +1,9 @@
+{
+  "extends": "@nagiyu/tsconfig/web.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "references": [{ "path": "../core" }]
+}

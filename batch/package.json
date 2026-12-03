@@ -1,0 +1,20 @@
+{
+  "name": "@nagiyu/quick-clip-batch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/src/index.js",
+  "scripts": {
+    "build": "tsc",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "lint": "eslint 'src/**/*.ts' 'tests/**/*.ts'",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@nagiyu/aws": "^0.1.1",
+    "@nagiyu/quick-clip-core": "*"
+  }
+}
