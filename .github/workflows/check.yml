@@ -1,10 +1,12 @@
 name: check
 
-# develop と master に入る前に、アプリ (core・web・batch・lambda) の lint・整形・テスト・ビルドと、Docker のビルドと、E2E を確かめる。
-# infra/ は別の npm プロジェクトなので、ジョブを分けて、lint・整形・ビルドと CDK のテンプレートが合成できるかを確かめる
+# integration/**・develop・master に入る前に、アプリ (core・web・batch・lambda) の lint・整形・テスト・ビルドと、Docker のビルドと、E2E を確かめる。
+# infra/ は別の npm プロジェクトなので、ジョブを分けて、lint・整形・ビルドと CDK のテンプレートが合成できるかを確かめる。
+# integration/** 向けは Fast、それ以外は Full とし、向き先のブランチで出し分ける。出し分けるのは、ユニットテストのカバレッジの検査と E2E のデバイスだけ。
+# 中身は nagiyu-platform の「サービスの PR 検証」の「Fast と Full の出し分け」に従う
 on:
   pull_request:
-    branches: [develop, master]
+    branches: ['integration/**', develop, master]
 
 permissions:
   contents: read
@@ -27,6 +29,10 @@ jobs:
       run:
         shell: bash
 
+    env:
+      # integration/** 向け (Fast) はテストだけ、それ以外 (Full) はカバレッジのしきい値つきで流す
+      TEST_SCRIPT: ${{ startsWith(github.base_ref, 'integration/') && 'test' || 'test:coverage' }}
+
     steps:
       - uses: actions/checkout@v4
       - run: npm ci
@@ -39,18 +45,18 @@ jobs:
       - id: build-core
         if: success() || failure()
         run: npm run build --workspace=@nagiyu/quick-clip-core
-      # カバレッジのしきい値 (各 jest.config.ts) を下回ると、ここで落ちる。
+      # Full では、カバレッジのしきい値 (各 jest.config.ts) を下回ると、ここで落ちる。
       # core のビルドが落ちたときにテストまで走らせると、原因ではない失敗が増えるため止める
       - if: (success() || failure()) && steps.build-core.outcome == 'success'
-        run: npm run test:coverage --workspace=@nagiyu/quick-clip-core
+        run: npm run "$TEST_SCRIPT" --workspace=@nagiyu/quick-clip-core
       - if: (success() || failure()) && steps.build-core.outcome == 'success'
-        run: npm run test:coverage --workspace=@nagiyu/quick-clip-web
+        run: npm run "$TEST_SCRIPT" --workspace=@nagiyu/quick-clip-web
       - if: (success() || failure()) && steps.build-core.outcome == 'success'
-        run: npm run test:coverage --workspace=@nagiyu/quick-clip-batch
+        run: npm run "$TEST_SCRIPT" --workspace=@nagiyu/quick-clip-batch
       - if: (success() || failure()) && steps.build-core.outcome == 'success'
-        run: npm run test:coverage --workspace=@nagiyu/quick-clip-lambda-clip
+        run: npm run "$TEST_SCRIPT" --workspace=@nagiyu/quick-clip-lambda-clip
       - if: (success() || failure()) && steps.build-core.outcome == 'success'
-        run: npm run test:coverage --workspace=@nagiyu/quick-clip-lambda-zip
+        run: npm run "$TEST_SCRIPT" --workspace=@nagiyu/quick-clip-lambda-zip
       - if: (success() || failure()) && steps.build-core.outcome == 'success'
         run: npm run build --workspace=@nagiyu/quick-clip-web
       - if: (success() || failure()) && steps.build-core.outcome == 'success'
@@ -154,7 +160,8 @@ jobs:
       # 1 デバイスの失敗で他のデバイスの結果とレポートが失われないようにする
       fail-fast: false
       matrix:
-        project: [chromium-mobile, chromium-desktop, webkit-mobile]
+        # integration/** 向け (Fast) は chromium-mobile だけ、それ以外 (Full) は 3 デバイス
+        project: ${{ fromJSON(startsWith(github.base_ref, 'integration/') && '["chromium-mobile"]' || '["chromium-mobile","chromium-desktop","webkit-mobile"]') }}
 
     steps:
       - uses: actions/checkout@v4
