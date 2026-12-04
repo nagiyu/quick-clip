@@ -4,7 +4,7 @@ name: docs-sources
 # 落ちたら、文書の本文が今のコードと合っているかを見直したうえで、コメントに出る今のハッシュを sources_hash に書く
 on:
   pull_request:
-    branches: [develop, master]
+    branches: ['integration/**', develop, master]
 
 permissions:
   contents: read
