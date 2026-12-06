@@ -14,7 +14,7 @@ ARG NEXT_PUBLIC_VAST_TAG_URL
 ENV NEXT_PUBLIC_VAST_TAG_URL=${NEXT_PUBLIC_VAST_TAG_URL}
 
 # ルートの package.json と、このサービスのワークスペースをコピー
-COPY package*.json ./
+COPY package*.json .npmrc ./
 COPY core ./core/
 COPY web ./web/
 COPY batch ./batch/
