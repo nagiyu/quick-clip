@@ -28,6 +28,8 @@ on:
       - '.github/pull_request_template.md'
       - 'CODEOWNERS'
       - '*_LICENSE'
+      # 画面の撮影の仕組み (文書の画像を撮るだけで、デプロイしない)
+      - 'capture/**'
   workflow_dispatch:
     inputs:
       environment:

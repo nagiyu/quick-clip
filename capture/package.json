@@ -1,0 +1,26 @@
+{
+  "name": "@nagiyu/quick-clip-capture",
+  "version": "1.0.0",
+  "private": true,
+  "description": "docs/specs/screen/ に載せる画面のスクリーンショットを撮る",
+  "scripts": {
+    "capture": "ts-node --transpile-only src/run.ts",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "lint": "eslint 'src/**/*.ts' 'tests/**/*.ts'",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@jest/types": "^30.3.0",
+    "@nagiyu/eslint-config": "^0.1.1",
+    "@nagiyu/toolchain": "^0.1.0",
+    "@nagiyu/tsconfig": "^0.1.1",
+    "@playwright/test": "1.65.1",
+    "dotenv": "^18.0.9"
+  },
+  "engines": {
+    "node": ">=26.0.0",
+    "npm": ">=10.0.0"
+  }
+}
