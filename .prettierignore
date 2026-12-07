@@ -1,5 +1,6 @@
 # 文書は prettier にかけない。表記は nagiyu-platform の表記規約で揃えており、prettier の整形とぶつかるため
 *.md
 
-# infra/ は別の npm プロジェクトで、整形の検査は infra 側の format:check が行う
+# infra/ と capture/ は別の npm プロジェクトで、整形の検査はそれぞれの format:check が行う
 infra/
+capture/
