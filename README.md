@@ -16,6 +16,7 @@
 | `infra/` | AWS CDK のアプリ。ルートとは別の npm プロジェクト |
 | `capture/` | 画面の仕様 (`docs/specs/screen/`) に載せるスクリーンショットを撮る仕組み。ルートとは別の npm プロジェクト |
 | `docs/` | 要件と仕様 |
+| `.claude/skills/` | Claude のスキル。`exploratory-test` は探索的テストの、Quick Clip に固有の部分 (起動の手順と勘所、偽の AWS) |
 
 core・web・batch・lambda は、ルートの `package.json` の npm workspaces で並べている。
 
