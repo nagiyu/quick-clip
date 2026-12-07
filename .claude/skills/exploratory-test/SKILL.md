@@ -43,9 +43,14 @@ description: Quick Clip の探索的テストの、サービスに固有の部�
     AUTH_SECRET=ダミー
     ```
 
-`localhost` ではなく `127.0.0.1` で向ける (S3 が path-style になる)。
+偽の AWS は、`localhost` ではなく `127.0.0.1` で向ける (S3 が path-style になる)。
 
 ## 勘所
+
+- ブラウザでは web を `http://localhost:<W>` で開く。`next dev` は `allowedDevOrigins` に無いオリジンからの `/_next/*` を拒むので、`127.0.0.1:<W>` で開くと JS が動かず、ファイルを選んでも何も起きない (サーバーログに `Blocked cross-origin request to Next.js dev resource` が出る)。curl で API を叩くのは `127.0.0.1` でもよい。
+- `transcript.json` の本文は `[{start,end,text}]` の配列そのもの。`{segments:[...]}` の形で置くと、見どころ確認画面が落ちる。
+- `seedJob` のジョブは `durationSec` を持たないので、時刻の上限の判定は試せない。試すなら、アップロードで作ったジョブを使う。
+- マルチパートを試す大きなファイルは、`truncate -s 120M <作業ディレクトリ>/big.mp4` の疎なファイルで足りる (3 パートになる)。
 
 - seed (`POST /__admin/...`): `seedJob {jobId,batchStatus,batchStage,analysisProgress,errorMessage}`、`seedHighlight {jobId,highlightId,order,startSec,endSec,status,clipStatus,dominantEmotion}`。引数は camelCase で、偽のサーバーが実データと同じ PascalCase (`BatchJobID` / `ClipStatus` など) に直して保存する。API が作ったジョブにも `setBatch` が効く。
 - `dominantEmotion` は `laugh` / `excite` / `touch` / `tension` のどれか。範囲外の値が 1 件でもあると、見どころの一覧 API 全体が 500 になる。
