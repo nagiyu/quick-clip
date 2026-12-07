@@ -1,0 +1,62 @@
+.doc-meta {
+  margin: 0 0 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.doc-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.doc-meta-badge {
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+}
+
+.doc-meta-row {
+  margin-top: 6px;
+}
+
+.doc-meta-title {
+  display: block;
+  color: var(--vp-c-text-2);
+  font-weight: 600;
+}
+
+.doc-meta ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-meta li {
+  margin: 0;
+  /* 長いパスでスマホ幅からはみ出さないため */
+  overflow-wrap: anywhere;
+}
+
+.doc-meta a {
+  color: var(--vp-c-brand-1);
+  text-decoration: none;
+}
+
+.doc-meta a:hover {
+  text-decoration: underline;
+}
+
+.doc-meta summary {
+  cursor: pointer;
+}

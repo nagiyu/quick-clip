@@ -1,0 +1,40 @@
+{
+  "name": "@nagiyu/quick-clip-docs-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "docs/ を GitHub Pages で公開するための VitePress サイト",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "lint": "eslint 'src/**/*.ts' 'tests/**/*.ts'",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "overrides": {
+    "vitepress-plugin-mermaid": {
+      "mermaid": "^12.3.0"
+    },
+    "vitepress": {
+      "vite": "6.4.6",
+      "@vitejs/plugin-vue": {
+        "vite": "6.4.6"
+      }
+    }
+  },
+  "devDependencies": {
+    "@jest/types": "^30.3.0",
+    "@nagiyu/eslint-config": "^0.1.1",
+    "@nagiyu/toolchain": "^0.2.0",
+    "@nagiyu/tsconfig": "^0.1.1",
+    "mermaid": "^12.3.0",
+    "vitepress": "^1.6.4",
+    "vitepress-plugin-mermaid": "^2.0.17"
+  },
+  "engines": {
+    "node": ">=26 <27",
+    "npm": ">=10.0.0"
+  }
+}

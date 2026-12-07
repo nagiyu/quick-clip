@@ -1,0 +1,37 @@
+{
+  "patterns": [
+    "README.md",
+    "requirements/purpose.md",
+    "requirements/domain-model.md",
+    "requirements/use-cases/<name>.md",
+    "requirements/functional/<name>.md",
+    "requirements/non-functional/<name>.md",
+    "specs/deploy.md",
+    "specs/screen/<name>.md",
+    "specs/api/<name>.md",
+    "specs/batch/<name>.md",
+    "specs/flow/<name>.md",
+    "specs/term/<name>.md",
+    "specs/resource/<name>.md",
+    "specs/data/<name>.md",
+    "specs/ci/<name>.md"
+  ],
+  "labels": {
+    "requirements": "要件",
+    "purpose.md": "目的",
+    "domain-model.md": "ドメインモデル",
+    "use-cases": "ユースケース",
+    "functional": "機能要件",
+    "non-functional": "非機能要件",
+    "specs": "仕様",
+    "deploy.md": "デプロイ先",
+    "screen": "画面",
+    "api": "API",
+    "batch": "バッチ",
+    "flow": "処理の流れ",
+    "term": "用語",
+    "resource": "リソース",
+    "data": "データ",
+    "ci": "CI"
+  }
+}
