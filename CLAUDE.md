@@ -9,6 +9,8 @@
 
 - Quick Clip のサービスを持つ。中身は nagiyu-platform の `services/quick-clip`・`infra/quick-clip`・`docs/services/quick-clip` から移したもの
 - core・web・batch・lambda (`lambda/clip`・`lambda/zip`) は、ルートの直下に npm workspaces で並べる。core は publish しない
+- `docs/images/screen/` の画像は、`capture/` で撮る。撮り方は README の「画面の撮影」にある
 - `infra/` のアプリのスタックは、スタック名と資材の名前を各ファイルに直に持つ。`infra/lib/service.ts` から組み立てるのは、GitHub Actions 用のロールのスタックだけ
 - `docs/` の文書は frontmatter の `sources` と `sources_hash` で出典を持ち、PR で `.github/workflows/docs-sources.yml` が検査する。`sources` のコードを変えて落ちたら、文書の本文が今のコードと合っているかを見直してから、コメントに出るハッシュを `sources_hash` に書く
 - `infra/` は CDK のアプリで、ルートとは別の npm プロジェクト。`npm ci` と各 script は `infra/` で行う
+- `capture/` (画面の撮影の仕組み) も、ルートとは別の npm プロジェクト。`npm ci` と各 script は `capture/` で行う

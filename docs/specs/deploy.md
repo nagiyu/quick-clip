@@ -4,7 +4,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - infra/lib/github-actions-stack.ts
   - .github/workflows/deploy.yml
-sources_hash: 5b508bff0113ad1abaca385d79af32241bc610dff689e9b9f895a666b5ce547b
+sources_hash: 7a0f6cb51b4b9a1dad5627167243ff398bd9512bc4907b85ab0116695ab2d527
 ---
 
 # QuickClip のデプロイ先
