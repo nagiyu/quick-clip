@@ -27,11 +27,11 @@
   },
   "devDependencies": {
     "@nagiyu/eslint-config": "^0.1.1",
-    "@nagiyu/toolchain": "^0.1.0",
+    "@nagiyu/toolchain": "^0.2.0",
     "aws-cdk": "^2.1143.0"
   },
   "engines": {
-    "node": ">=26.0.0",
+    "node": ">=26 <27",
     "npm": ">=10.0.0"
   }
 }

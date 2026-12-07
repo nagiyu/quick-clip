@@ -15,7 +15,7 @@
     "format:check": "npm run format:check --workspaces --if-present"
   },
   "engines": {
-    "node": ">=26.0.0",
+    "node": ">=26 <27",
     "npm": ">=10.0.0"
   },
   "overrides": {
@@ -26,7 +26,7 @@
     "@nagiyu/eslint-config": "^0.1.1",
     "@nagiyu/eslint-config-next": "^0.1.1",
     "@nagiyu/playwright-config": "^0.1.1",
-    "@nagiyu/toolchain": "^0.1.0",
+    "@nagiyu/toolchain": "^0.2.0",
     "@nagiyu/tsconfig": "^0.1.1",
     "@playwright/test": "1.65.1",
     "@testing-library/dom": "^10.4.1",

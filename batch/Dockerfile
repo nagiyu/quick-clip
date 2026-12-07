@@ -3,7 +3,7 @@ FROM node:26-slim AS base
 FROM base AS builder
 WORKDIR /app
 
-COPY package*.json ./
+COPY package*.json .npmrc ./
 COPY core ./core/
 COPY web ./web/
 COPY batch ./batch/
