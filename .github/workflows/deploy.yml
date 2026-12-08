@@ -30,6 +30,9 @@ on:
       - '*_LICENSE'
       # 画面の撮影の仕組み (文書の画像を撮るだけで、デプロイしない)
       - 'capture/**'
+      # docs のサイト (GitHub Pages へは docs-pages-deploy.yml が出す)
+      - 'docs-site/**'
+      - '.github/workflows/docs-pages-deploy.yml'
   workflow_dispatch:
     inputs:
       environment:

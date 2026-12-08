@@ -1,0 +1,64 @@
+name: docs-pages-deploy
+
+# docs のサイト (docs-site/) をビルドして、このリポジトリの GitHub Pages に公開する。
+# develop と integration/** のどちらへの push でも、同じ 1 つのサイトに出し、後から公開した内容が載る。
+# テンプレートのリポジトリ (nagiyu-service-template) は、文書が雛形で読ませる実態が無いので公開しない
+on:
+  push:
+    branches:
+      - develop
+      - 'integration/**'
+    paths:
+      - 'docs/**'
+      - 'docs-site/**'
+      - '.github/workflows/docs-pages-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 公開は 1 本ずつ行う。進行中の公開は、途中で打ち切ると壊れた状態になりうるため止めない
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # 後続の deploy はこのジョブを待つので、ここで止めれば全部が止まる
+    if: github.repository != 'nagiyu/nagiyu-service-template'
+
+    # PR の検査と同じ実行環境でビルドするため、共通イメージの上で動かす
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    # コンテナのジョブでは run の既定のシェルが sh になり、bash の構文が通らない
+    defaults:
+      run:
+        shell: bash
+        working-directory: docs-site
+
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs-site/.vitepress/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    # ビルドと同じイメージの上で動かし、ランナーの環境に左右されないようにする
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
