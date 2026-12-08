@@ -10,7 +10,7 @@ sources:
   - core/src/libs/volume-highlight.service.ts
   - core/src/libs/ffmpeg-video-analyzer.ts
   - core/src/libs/transcription.service.ts
-sources_hash: fa01b8ad69b06424113cc3f0637ee159143a2f981c51c90739dabbdfbbfc23b5
+sources_hash: 720580738d7b2454552d3139492860507d2cd97783b6a14d1f9f92160b9a6490
 ---
 
 # バッチの実行環境

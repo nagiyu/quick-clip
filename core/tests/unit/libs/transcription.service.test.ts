@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import {
   TranscriptionService,
   buildSpeechRanges,
+  isHallucination,
   parseDurationSec,
   parseSilences,
 } from '../../../src/libs/transcription.service.js';
@@ -186,6 +187,29 @@ describe('buildSpeechRanges', () => {
   });
 });
 
+describe('isHallucination', () => {
+  it.each([
+    'ご視聴ありがとうございました',
+    'ご視聴ありがとうございました。',
+    ' ご清聴ありがとうございました! ',
+    '最後までご視聴いただきありがとうございました',
+    'ご視聴ありがとうございました ご視聴ありがとうございました',
+    'ご視聴ありがとうございました。チャンネル登録よろしくお願いします。',
+  ])('定型文だけの行は幻聴とする: %s', (text) => {
+    expect(isHallucination(text)).toBe(true);
+  });
+
+  it.each([
+    'やばいやばい',
+    'ご視聴ありがとうございました。次回もお楽しみに',
+    'ありがとうございました',
+    '',
+    '。。。',
+  ])('本物の発話を含む行・定型文を含まない行は幻聴としない: %s', (text) => {
+    expect(isHallucination(text)).toBe(false);
+  });
+});
+
 describe('TranscriptionService', () => {
   let service: TranscriptionService;
 
@@ -341,6 +365,16 @@ describe('TranscriptionService', () => {
 
   it('空のテキストは行にしない', async () => {
     mockCreate.mockResolvedValueOnce({ text: '  ' }).mockResolvedValueOnce({ text: '残る' });
+
+    const result = await service.transcribe('/tmp/video.mp4');
+
+    expect(result.map((s) => s.text)).toEqual(['残る']);
+  });
+
+  it('定型の幻聴だけのテキストは行にしない', async () => {
+    mockCreate
+      .mockResolvedValueOnce({ text: 'ご視聴ありがとうございました' })
+      .mockResolvedValueOnce({ text: '残る' });
 
     const result = await service.transcribe('/tmp/video.mp4');
 
