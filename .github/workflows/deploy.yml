@@ -3,6 +3,8 @@ name: deploy
 # サービスを AWS の dev か prod へデプロイする。
 # master への push は prod へ、develop と integration/** への push は dev へデプロイする。
 # 手で起動するときは、環境と、差分を見るだけ (diff) かデプロイまで行う (deploy) かを選ぶ。
+# dev へのデプロイは、ロックで、ほかのブランチのデプロイと排他する。push では、先頭のコミットをマージコミットに持つ PR を引き、
+# 引けなければデプロイしない。ほかのブランチのロックがあれば止まる。手で起動して dev へデプロイするときは、対象の PR 番号を渡す。
 # どちらでも、先に cdk diff で何が変わるかをログに残す。
 # このファイル自体の変更でも走らせる。直したワークフローが動くことを、その場で確かめるため。
 # テンプレートのリポジトリ (nagiyu-service-template) には、デプロイ先が無いので走らせない
@@ -50,9 +52,20 @@ on:
         options:
           - diff
           - deploy
+      pr-number:
+        description: 'dev へデプロイするときの、対象の PR 番号 (ロックの持ち主)'
+        required: false
+        type: string
+      hold:
+        description: 'dev のロックを持ち越しにする (作り直し・移行と、リリースの最終確認)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  # ロックの持ち主にする PR を引くため
+  pull-requests: read
   # GitHub の OIDC で AWS のロールを引き受けるため
   id-token: write
 
@@ -65,9 +78,14 @@ env:
   # push するタグと CDK が指すタグを同じ値にするため、全ジョブで共有する。
   # CDK はどのスタックを扱うときもアプリ全体を合成するので、diff と ECR だけの deploy にも要る
   IMAGE_TAG: ${{ github.sha }}
+  # dev のロックの置き場。dev のアカウントにあり、全リポジトリで共用する
+  LOCK_BUCKET: nagiyu-dev-lock
+  # dev へデプロイするときだけ、ロックを取る。差分を見るだけなら dev を変えないので取らない
+  USE_LOCK: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) == 'dev' && (github.event_name == 'push' || inputs.mode == 'deploy') }}
 
 # 同じ環境のスタックを同時に更新しない。CDK のデプロイを途中で止めるとスタックが更新中のまま残るので、
-# 実行中の run は完走させ、待機中は最新の run だけを残す
+# 実行中の run は完走させ、待機中は最新の run だけを残す。
+# dev では、ロックの判定と書き込みも、この直列化で、ほかの run と重ならないようにする
 concurrency:
   group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) }}
   cancel-in-progress: false
@@ -94,26 +112,66 @@ jobs:
       environment: ${{ env.ENVIRONMENT }}
       # CDK に渡す APP_VERSION は web の版。イメージの版は、build でそれぞれのワークスペースから読む
       web-version: ${{ steps.get-version.outputs.web }}
+      # false なら、PR を引けなかった push なので、デプロイしない
+      proceed: ${{ steps.gate.outputs.proceed }}
 
     steps:
-      - uses: actions/checkout@v4
+      # ロックの持ち主にする PR を引く。引けなければ found が false になり、成功で終わる
+      - name: Find PR for dev lock
+        id: pr
+        if: env.USE_LOCK == 'true'
+        uses: nagiyu/nagiyu-workflows/.github/actions/dev-lock-pr@v0.10.0
+        with:
+          pr-number: ${{ inputs.pr-number }}
+
+      # PR を経ない push は、ロックを置けず、消す側も決まらないため、デプロイしない。決まりどおりに何もしない run を赤にしないよう、失敗にはしない
+      - name: Decide whether to proceed
+        id: gate
+        env:
+          FOUND: ${{ steps.pr.outputs.found }}
+        run: |
+          if [[ "$USE_LOCK" == 'true' && "$FOUND" != 'true' ]]; then
+            echo "::notice::push の先頭のコミットをマージコミットに持つ PR が無いので、デプロイしない"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.gate.outputs.proceed == 'true'
+        uses: actions/checkout@v4
 
       - name: Get web version from package.json
         id: get-version
+        if: steps.gate.outputs.proceed == 'true'
         run: echo "web=$(node -p "require('./web/package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - run: npm ci
+      - if: steps.gate.outputs.proceed == 'true'
+        run: npm ci
         working-directory: infra
-      - run: npm run build
+      - if: steps.gate.outputs.proceed == 'true'
+        run: npm run build
         working-directory: infra
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - if: steps.gate.outputs.proceed == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      # ほかのブランチのロックがあれば、持ち主を出して失敗し、後続のジョブも止まる。
+      # develop で走るときは、先にマージ元の integration のロックを、持ち越しを含めてすべて消す
+      - name: Take dev lock
+        if: env.USE_LOCK == 'true' && steps.gate.outputs.proceed == 'true'
+        uses: nagiyu/nagiyu-workflows/.github/actions/dev-lock@v0.10.0
+        with:
+          bucket: ${{ env.LOCK_BUCKET }}
+          pr-number: ${{ steps.pr.outputs.pr-number }}
+          hold: ${{ inputs.hold || false }}
+          merged-from: ${{ steps.pr.outputs.head-ref }}
+
       # Lambda と Batch は、シークレットの値を環境変数に持つ。デプロイと同じ値を渡さないと、差分に仮の値が出る
       - name: Fetch secrets from Secrets Manager
+        if: steps.gate.outputs.proceed == 'true'
         uses: aws-actions/aws-secretsmanager-get-secrets@v2
         with:
           secret-ids: |
@@ -123,6 +181,7 @@ jobs:
 
       # cdk diff は、スタックを指定しなければ全部のスタックを比べる
       - name: Diff all stacks
+        if: steps.gate.outputs.proceed == 'true'
         working-directory: infra
         env:
           APP_VERSION: ${{ steps.get-version.outputs.web }}
@@ -134,7 +193,7 @@ jobs:
 
   infrastructure-base:
     needs: diff
-    if: github.event_name == 'push' || inputs.mode == 'deploy'
+    if: needs.diff.outputs.proceed == 'true' && (github.event_name == 'push' || inputs.mode == 'deploy')
     runs-on: ubuntu-latest
     environment: ${{ needs.diff.outputs.environment }}
 
@@ -316,3 +375,10 @@ jobs:
             echo "- **Image Tag**: \`$IMAGE_TAG\`"
             echo "- **CloudFront Domain**: $CF_DOMAIN"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # 確認する側が、dev に載っているのが自分の資材かを確かめられるよう、載せたブランチとコミットを書く
+      - name: Record what is on dev
+        if: env.USE_LOCK == 'true'
+        uses: nagiyu/nagiyu-workflows/.github/actions/dev-lock-current@v0.10.0
+        with:
+          bucket: ${{ env.LOCK_BUCKET }}

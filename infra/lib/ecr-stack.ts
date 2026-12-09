@@ -35,6 +35,8 @@ export class EcrStack extends EcrStackBase {
         },
       ],
       removalPolicy: environment === 'prod' ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+      // dev はスタックを消すときに資材も消す。イメージが残っていると、リポジトリの削除が失敗する。prod のテンプレートは変えない
+      emptyOnDelete: environment === 'prod' ? undefined : true,
     });
 
     this.clipLambdaRepository = new ecr.Repository(this, 'ClipLambdaRepository', {
@@ -48,6 +50,8 @@ export class EcrStack extends EcrStackBase {
         },
       ],
       removalPolicy: environment === 'prod' ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+      // dev はスタックを消すときに資材も消す。イメージが残っていると、リポジトリの削除が失敗する。prod のテンプレートは変えない
+      emptyOnDelete: environment === 'prod' ? undefined : true,
     });
 
     this.zipLambdaRepository = new ecr.Repository(this, 'ZipLambdaRepository', {
@@ -61,6 +65,8 @@ export class EcrStack extends EcrStackBase {
         },
       ],
       removalPolicy: environment === 'prod' ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+      // dev はスタックを消すときに資材も消す。イメージが残っていると、リポジトリの削除が失敗する。prod のテンプレートは変えない
+      emptyOnDelete: environment === 'prod' ? undefined : true,
     });
 
     new cdk.CfnOutput(this, 'BatchRepositoryUri', {
