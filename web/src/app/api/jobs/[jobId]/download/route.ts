@@ -99,11 +99,8 @@ export const POST = withApiErrorReporting(
         return jobNotFoundResponse();
       }
       const highlightService = new HighlightDomainService(createHighlightRepository());
+      // 見どころが 0 件でもジョブはあるため、採用した見どころがないときと同じに断る
       const highlights = await highlightService.getHighlights(jobId);
-      if (highlights.length === 0) {
-        return jobNotFoundResponse();
-      }
-
       const acceptedHighlights = highlights.filter((highlight) => highlight.status === 'accepted');
       if (acceptedHighlights.length === 0) {
         return NextResponse.json(
