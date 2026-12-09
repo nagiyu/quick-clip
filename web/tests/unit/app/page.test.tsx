@@ -489,6 +489,63 @@ describe('Home', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it('multipartの1パートが失敗したら、残りのパートのPUTを取り消してabort-uploadを呼ぶ', async () => {
+    const file = new File(['dummy'], 'input.mp4', { type: 'video/mp4' });
+    let pendingPartSignal: AbortSignal | undefined;
+    const mockFetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (input === '/api/jobs') {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            jobId: 'job-1',
+            multipart: {
+              uploadId: 'upload-1',
+              uploadUrls: ['https://example.com/upload/1', 'https://example.com/upload/2'],
+              chunkSize: 3,
+            },
+          }),
+        });
+      }
+      if (input === 'https://example.com/upload/1') {
+        return Promise.resolve({ ok: false, status: 500, headers: { get: () => null } });
+      }
+      if (input === 'https://example.com/upload/2') {
+        // 取り消されるまで終わらない、送信中のパート
+        pendingPartSignal = init?.signal ?? undefined;
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      }
+      return Promise.resolve({ ok: true });
+    });
+    global.fetch = withUsage(mockFetch);
+
+    render(<HomeWithAuth />);
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('button', { name: 'アップロードして処理開始' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('動画ファイルのアップロードに失敗しました')).toBeInTheDocument();
+    });
+    expect(pendingPartSignal?.aborted).toBe(true);
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/jobs/job-1/abort-upload',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ uploadId: 'upload-1' }),
+      })
+    );
+    expect(mockFetch).not.toHaveBeenCalledWith(
+      '/api/jobs/job-1/complete-upload',
+      expect.anything()
+    );
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it('multipart分割アップロード時にチャンクごとに進捗が更新される', async () => {
     // 2チャンク構成: fetchが2回呼ばれ、complete-uploadが呼ばれて遷移することを確認
     const file = new File(['x'.repeat(10)], 'input.mp4', { type: 'video/mp4' });

@@ -93,7 +93,7 @@ AI 解析なしだけ 0 でスイッチがオンのときは、送れるので�
 |---|---|
 | ① ジョブを作る | [ジョブ API](../api/jobs.md) の `POST /api/jobs`。ファイル名、サイズ、MIME タイプ (空でなければ)、動画の長さ (読めていれば)、AI 解析の希望 (残りを読めていれば) を送る |
 | ② 動画を S3 へ送る | 応答が `uploadUrl` のときは、その URL へ 1 回の `PUT` (進捗はバイト数)。`multipart` のときは、返された大きさで分け、すべての URL へ並列で `PUT` する (進捗は終わった数。ETag を使う) |
-| ③ 完了を伝える | 分割したときだけ。`POST /api/jobs/{jobId}/complete-upload` に、`uploadId` と各部分の ETag を送る。② (分割の `PUT`) が失敗したときは、先に `POST /api/jobs/{jobId}/abort-upload` に `uploadId` を送る。中断の失敗は、利用者には出さない |
+| ③ 完了を伝える | 分割したときだけ。`POST /api/jobs/{jobId}/complete-upload` に、`uploadId` と各部分の ETag を送る。② (分割の `PUT`) が 1 つでも失敗したときは、送信中と送信待ちの残りの `PUT` を取り消し、`POST /api/jobs/{jobId}/abort-upload` に `uploadId` を送る。中断の失敗は、利用者には出さない |
 
 - 動画を送るときの `Content-Type` は、ファイルの種類にかかわらず `video/mp4`
 - 進捗は、バーと、「アップロード中... N%」の文で出す。100% になると、文は「処理開始中...」になる。ボタンの文字も、依頼の最中は同じ文になる
