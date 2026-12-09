@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@nagiyu/aws": "^0.1.1",
+    "@nagiyu/common": "^0.1.1",
     "@nagiyu/quick-clip-core": "*"
   }
 }
