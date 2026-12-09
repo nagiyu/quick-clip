@@ -53,6 +53,20 @@ const MAX_RETRIES = 3;
 // 1 区間は最大 MAX_RANGE_DURATION_SEC 秒の音声のため、1 回の要求は短時間で終わる
 const REQUEST_TIMEOUT_MS = 60_000;
 
+// 音声モデルが、発話の無い区間 (BGM や環境音だけの区間) から出す定型文 (幻聴)。
+// 本物の発話を消さないよう、行のテキストがこれらだけでできているときに限って捨てる
+const HALLUCINATION_PHRASES = [
+  '最後までご視聴いただきありがとうございました',
+  'ご視聴いただきありがとうございました',
+  'ご視聴ありがとうございました',
+  'ご清聴ありがとうございました',
+  'チャンネル登録よろしくお願いします',
+  'チャンネル登録をお願いします',
+  'チャンネル登録お願いします',
+] as const;
+// 定型文の判定で無視する文字。句読点・記号・空白の違いで判定がぶれないようにする
+const HALLUCINATION_IGNORED_CHARS = /[\s、。,.，．!！?？・…‥〜~「」『』()（）]/g;
+
 /**
  * ffmpeg の出力から音声全体の長さ (秒) を取り出す。
  * Batch のコンテナには ffmpeg のみ入れているため、ffprobe には頼らない。
@@ -80,6 +94,22 @@ export function parseSilences(ffmpegOutput: string): SilenceRange[] {
     }
   }
   return silences;
+}
+
+/**
+ * 行のテキストが、音声モデルの定型の幻聴だけでできているかを判定する。
+ * 定型文に本物の発話が混じっている行は、発話を残すために幻聴として扱わない。
+ */
+export function isHallucination(text: string): boolean {
+  let rest = text.replace(HALLUCINATION_IGNORED_CHARS, '');
+  if (rest === '') {
+    return false;
+  }
+  // 長い定型文を先に消す。短いものが長いものの一部を先に消すと、残りが余って判定を外す
+  for (const phrase of HALLUCINATION_PHRASES) {
+    rest = rest.split(phrase).join('');
+  }
+  return rest === '';
 }
 
 /**
@@ -259,7 +289,10 @@ export class TranscriptionService {
         },
         { maxRetries: MAX_RETRIES }
       );
-      return text === '' ? null : { start: range.start, end: range.end, text };
+      if (text === '' || isHallucination(text)) {
+        return null;
+      }
+      return { start: range.start, end: range.end, text };
     } finally {
       await unlink(rangePath).catch((err: unknown) => {
         console.warn('[TranscriptionService] 区間ファイルの削除に失敗しました:', err);

@@ -27,15 +27,11 @@
   },
   "devDependencies": {
     "@nagiyu/eslint-config": "^0.1.1",
-    "@types/node": "^26",
-    "aws-cdk": "^2.1143.0",
-    "eslint": "^10.4.1",
-    "prettier": "^3.7.4",
-    "ts-node": "^10.9.2",
-    "typescript": "^6"
+    "@nagiyu/toolchain": "^0.2.0",
+    "aws-cdk": "^2.1143.0"
   },
   "engines": {
-    "node": ">=26.0.0",
+    "node": ">=26 <27",
     "npm": ">=10.0.0"
   }
 }
