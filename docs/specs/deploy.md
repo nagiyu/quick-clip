@@ -4,7 +4,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - infra/lib/github-actions-stack.ts
   - .github/workflows/deploy.yml
-sources_hash: b4b1d5885ff6c32e95ecb7db68282ff24dace0604de095bd4eb6291b62b3b29a
+sources_hash: 25ee82857a67f05c1f4a222a8fe57e1095274f2eb3e76926b63ccf0aca8ddb6e
 ---
 
 # QuickClip のデプロイ先
@@ -60,16 +60,17 @@ DNS レコードは、dev は CloudFront の基底スタックが、prod は sha
 
 | 項目 | 内容 |
 |---|---|
-| トリガー | develop・`integration/**`・master への push (文書・テスト・検査のワークフローなど、デプロイする資材に関わらないものだけの変更では走らない)。手動実行 (環境と、差分を見るだけ (`diff`) かデプロイまで行う (`deploy`) かを選ぶ) |
+| トリガー | develop・`integration/**`・master への push (文書・テスト・検査のワークフローなど、デプロイする資材に関わらないものだけの変更では走らない)。手動実行 (環境と、差分を見るだけ (`diff`) かデプロイまで行う (`deploy`) かを選ぶ。dev へデプロイするときは、対象の PR 番号と、ロックを持ち越すかを渡す) |
 | デプロイ先の環境 | 手動実行は選んだ環境。master への push は prod、それ以外の push は dev |
 | AWS の認証 | デプロイ先の環境と同じ名前の GitHub Environment の変数 `AWS_ROLE_ARN` のロール |
-| 並行実行 | 環境ごとに直列化する。実行中の run は止めず、待機中は最新だけ残す |
+| 並行実行 | 環境ごとに直列化する。実行中の run は止めず、待機中は最新だけ残す。dev のロックの判定と書き込みも、この直列化の中で行う |
+| dev の排他 | dev へのデプロイは、ロックで、ほかのブランチのデプロイと排他する (下の「dev のロック」) |
 | イメージのタグ | コミットの SHA。4 つのイメージで同じ |
 | 版 | web・batch・2 つの Lambda の、それぞれの `package.json` の `version`。イメージのビルドの `APP_VERSION` に渡す。CDK に渡す `APP_VERSION` は web の版 |
 
 ```mermaid
 flowchart TD
-    A[diff<br/>全スタックの差分] --> B[infrastructure-base<br/>ロール・Secrets・Storage・DynamoDB・ECR]
+    A[diff<br/>dev のロック・全スタックの差分] --> B[infrastructure-base<br/>ロール・Secrets・Storage・DynamoDB・ECR]
     B --> C[build<br/>web・batch・lambda-clip・lambda-zip のイメージ]
     C --> D[infrastructure-app<br/>全スタック]
     D --> E[verify<br/>ヘルスチェック]
@@ -77,15 +78,28 @@ flowchart TD
 
 | ジョブ | 内容 |
 |---|---|
-| `diff` | シークレットを取り出し、全スタックの `cdk diff` をログに残す。手動実行で `diff` を選んだときは、ここで終わる |
+| `diff` | dev へデプロイするときは、先にロックを取る (下の「dev のロック」)。シークレットを取り出し、全スタックの `cdk diff` をログに残す。手動実行で `diff` を選んだときは、ここで終わる |
 | `infrastructure-base` | ロール・Secrets・Storage・DynamoDB・ECR のスタックをデプロイする。ロールに足した権限が、同じ実行の後続のジョブから効くよう、ロールのスタックを先に置く |
 | `build` | ECR のスタックの出力からリポジトリを取り出し、4 つのイメージを並行してビルドして push する |
 | `infrastructure-app` | シークレットを取り出し、全スタックをデプロイする (`--all`) |
-| `verify` | CloudFront のスタックの出力からディストリビューションのドメイン名を取り出し、そのドメインの `/api/health` が 200 を返すまで確かめる |
+| `verify` | CloudFront のスタックの出力からディストリビューションのドメイン名を取り出し、そのドメインの `/api/health` が 200 を返すまで確かめる。dev では、載せたブランチとコミットを、ロックの置き場の `quick-clip/current` に書く |
 
 シークレットは、NextAuth のシークレットを `--context nextAuthSecret` に、OpenAI の API キーを `--context openAiApiKey` に渡す。渡さないと仮の値 `PLACEHOLDER` で合成される。web のイメージには、GitHub Environment の変数 `VAST_TAG_URL` を、ビルド引数 `NEXT_PUBLIC_VAST_TAG_URL` で渡す ([Web の実行環境](./resource/web-runtime.md))。
 
 CloudFront のキャッシュ削除は行わない。
+
+### dev のロック
+
+dev へのデプロイ (push と、手動実行の `deploy`) では、`diff` の初めに nagiyu-workflows の dev のロックの部品を呼ぶ。ロックの置き場は dev のアカウントの S3 バケット `nagiyu-dev-lock` で、キーの形と部品の振る舞いは [nagiyu-workflows の dev のロック](https://github.com/nagiyu/nagiyu-workflows/blob/develop/docs/dev-lock.md) にある。手動実行の `diff` と、prod へのデプロイでは、ロックを使わない。
+
+| 場面 | 振る舞い |
+|---|---|
+| push で、先頭のコミットをマージコミットに持つ PR を引けない | デプロイせずに、成功で終わる (`diff` の後続のジョブは走らない) |
+| ほかのブランチのロックがある | `diff` が失敗し、デプロイしない。ロックが消えたら、手動実行で流し直す |
+| 手動実行 | 渡した PR 番号をロックの持ち主にし、実行したブランチの最新を載せる。持ち越しを選ぶと、ロックのキーを `pr-{PR 番号}.hold` にする |
+| develop で走る | ロックを取る前に、マージ元の integration のロックを、持ち越しを含めてすべて消す |
+
+ロックへの読み書きは、dev のロール (`quick-clip-github-actions-dev`) で行う。権限はロックのバケットのポリシーが与えるので、ロールのスタックには足さない ([dev のロックの置き場](https://github.com/nagiyu/nagiyu-shared-infra/blob/develop/docs/specs/resource/dev-lock.md))。
 
 ## 理由
 
