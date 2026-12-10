@@ -1,6 +1,6 @@
 {
   "name": "@nagiyu/quick-clip-batch",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "main": "dist/src/index.js",
@@ -14,7 +14,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@nagiyu/aws": "^0.1.1",
+    "@nagiyu/aws": "^0.2.1",
     "@nagiyu/quick-clip-core": "*"
   }
 }
