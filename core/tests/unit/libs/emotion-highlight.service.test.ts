@@ -181,7 +181,7 @@ describe('EmotionHighlightService', () => {
 
     expect(mockParse).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gpt-5.6-luna',
+        model: 'gpt-6-luna',
         stream: false,
         reasoning: { effort: 'none' },
         input: [
@@ -220,7 +220,7 @@ describe('EmotionHighlightService', () => {
       expect.objectContaining({
         service: 'quick-clip',
         purpose: 'emotion-scoring',
-        model: 'gpt-5.6-luna',
+        model: 'gpt-6-luna',
         reasoningEffort: 'none',
         inputTokens: 300,
         outputTokens: 120,
