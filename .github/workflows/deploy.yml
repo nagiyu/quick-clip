@@ -4,7 +4,7 @@ name: deploy
 # master への push は prod へ、develop と integration/** への push は dev へデプロイする。
 # 手で起動するときは、環境と、差分を見るだけ (diff) かデプロイまで行う (deploy) かを選ぶ。
 # dev へのデプロイは、ロックで、ほかのブランチのデプロイと排他する。push では、先頭のコミットをマージコミットに持つ PR を引き、
-# 引けなければデプロイしない。ほかのブランチのロックがあれば止まる。手で起動して dev へデプロイするときは、対象の PR 番号を渡す。
+# 引けなければデプロイしない。ほかのブランチのロックがあれば、デプロイせずに成功で終わる。手で起動して dev へデプロイするときは、対象の PR 番号を渡す。
 # どちらでも、先に cdk diff で何が変わるかをログに残す。
 # このファイル自体の変更でも走らせる。直したワークフローが動くことを、その場で確かめるため。
 # テンプレートのリポジトリ (nagiyu-service-template) には、デプロイ先が無いので走らせない
@@ -112,15 +112,15 @@ jobs:
       environment: ${{ env.ENVIRONMENT }}
       # CDK に渡す APP_VERSION は web の版。イメージの版は、build でそれぞれのワークスペースから読む
       web-version: ${{ steps.get-version.outputs.web }}
-      # false なら、PR を引けなかった push なので、デプロイしない
-      proceed: ${{ steps.gate.outputs.proceed }}
+      # false か空なら、PR を引けなかった push か、ロックを取れなかった run なので、デプロイしない
+      proceed: ${{ steps.lock-gate.outputs.proceed }}
 
     steps:
       # ロックの持ち主にする PR を引く。引けなければ found が false になり、成功で終わる
       - name: Find PR for dev lock
         id: pr
         if: env.USE_LOCK == 'true'
-        uses: nagiyu/nagiyu-workflows/.github/actions/dev-lock-pr@v0.10.0
+        uses: nagiyu/nagiyu-workflows/.github/actions/dev-lock-pr@v0.11.0
         with:
           pr-number: ${{ inputs.pr-number }}
 
@@ -158,20 +158,34 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # ほかのブランチのロックがあれば、持ち主を出して失敗し、後続のジョブも止まる。
+      # ほかのブランチのロックがあれば、持ち主を警告に出し、deploy を false にして成功で終わる。
       # develop で走るときは、先にマージ元の integration のロックを、持ち越しを含めてすべて消す
       - name: Take dev lock
+        id: lock
         if: env.USE_LOCK == 'true' && steps.gate.outputs.proceed == 'true'
-        uses: nagiyu/nagiyu-workflows/.github/actions/dev-lock@v0.10.0
+        uses: nagiyu/nagiyu-workflows/.github/actions/dev-lock@v0.11.0
         with:
           bucket: ${{ env.LOCK_BUCKET }}
           pr-number: ${{ steps.pr.outputs.pr-number }}
           hold: ${{ inputs.hold || false }}
           merged-from: ${{ steps.pr.outputs.head-ref }}
 
+      # ロックを取れなかった run は、差分も後続のデプロイも行わない。dev-lock は失敗にしないので、ここで止める
+      - name: Decide whether to deploy
+        id: lock-gate
+        if: steps.gate.outputs.proceed == 'true'
+        env:
+          LOCK_DEPLOY: ${{ steps.lock.outputs.deploy }}
+        run: |
+          if [[ "$USE_LOCK" == 'true' && "$LOCK_DEPLOY" != 'true' ]]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # Lambda と Batch は、シークレットの値を環境変数に持つ。デプロイと同じ値を渡さないと、差分に仮の値が出る
       - name: Fetch secrets from Secrets Manager
-        if: steps.gate.outputs.proceed == 'true'
+        if: steps.lock-gate.outputs.proceed == 'true'
         uses: aws-actions/aws-secretsmanager-get-secrets@v2
         with:
           secret-ids: |
@@ -181,7 +195,7 @@ jobs:
 
       # cdk diff は、スタックを指定しなければ全部のスタックを比べる
       - name: Diff all stacks
-        if: steps.gate.outputs.proceed == 'true'
+        if: steps.lock-gate.outputs.proceed == 'true'
         working-directory: infra
         env:
           APP_VERSION: ${{ steps.get-version.outputs.web }}
@@ -268,7 +282,7 @@ jobs:
 
       - name: Get ECR repository from CDK stack
         id: ecr
-        uses: nagiyu/nagiyu-workflows/.github/actions/get-stack-output@v0.7.0
+        uses: nagiyu/nagiyu-workflows/.github/actions/get-stack-output@v0.11.0
         with:
           stack-name: ${{ env.STACK_PREFIX }}ECR${{ env.STACK_SUFFIX }}
           output-key: ${{ matrix.output-key }}
@@ -277,7 +291,7 @@ jobs:
       # 動画広告の VAST タグの URL は、web のクライアントのコードにビルドのときに埋め込まれる。
       # 値は Environment の変数 VAST_TAG_URL に置く。空なら広告を出さない
       - name: Build and push Docker image
-        uses: nagiyu/nagiyu-workflows/.github/actions/push-ecr-image@v0.7.0
+        uses: nagiyu/nagiyu-workflows/.github/actions/push-ecr-image@v0.11.0
         with:
           repository-uri: ${{ steps.ecr.outputs.value }}
           dockerfile: ${{ matrix.dir }}/Dockerfile
@@ -351,14 +365,14 @@ jobs:
 
       - name: Get CloudFront domain
         id: cloudfront
-        uses: nagiyu/nagiyu-workflows/.github/actions/get-stack-output@v0.7.0
+        uses: nagiyu/nagiyu-workflows/.github/actions/get-stack-output@v0.11.0
         with:
           stack-name: ${{ env.STACK_PREFIX }}CloudFront${{ env.STACK_SUFFIX }}
           output-key: DistributionDomainName
           region: ${{ env.AWS_REGION }}
 
       - name: Health check
-        uses: nagiyu/nagiyu-workflows/.github/actions/health-check@v0.7.0
+        uses: nagiyu/nagiyu-workflows/.github/actions/health-check@v0.11.0
         with:
           base-url: https://${{ steps.cloudfront.outputs.value }}
 
@@ -379,6 +393,6 @@ jobs:
       # 確認する側が、dev に載っているのが自分の資材かを確かめられるよう、載せたブランチとコミットを書く
       - name: Record what is on dev
         if: env.USE_LOCK == 'true'
-        uses: nagiyu/nagiyu-workflows/.github/actions/dev-lock-current@v0.10.0
+        uses: nagiyu/nagiyu-workflows/.github/actions/dev-lock-current@v0.11.0
         with:
           bucket: ${{ env.LOCK_BUCKET }}
