@@ -3,6 +3,7 @@ name: deploy
 # サービスを AWS の dev か prod へデプロイする。
 # master への push は prod へ、develop と integration/** への push は dev へデプロイする。
 # 手で起動するときは、環境と、差分を見るだけ (diff) かデプロイまで行う (deploy) かを選ぶ。
+# dev のロックを持ち越しに付け替えるだけなら、hold-only を選ぶ。差分もデプロイも行わない。
 # dev へのデプロイは、ロックで、ほかのブランチのデプロイと排他する。push では、先頭のコミットをマージコミットに持つ PR を引き、
 # 引けなければデプロイしない。ほかのブランチのロックがあれば、デプロイせずに成功で終わる。手で起動して dev へデプロイするときは、対象の PR 番号を渡す。
 # どちらでも、先に cdk diff で何が変わるかをログに残す。
@@ -61,6 +62,11 @@ on:
         required: false
         type: boolean
         default: false
+      hold-only:
+        description: 'デプロイせずに、dev のロックを持ち越しに付け替えるだけにする (環境は dev、PR 番号が要る。mode は見ない)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -80,8 +86,10 @@ env:
   IMAGE_TAG: ${{ github.sha }}
   # dev のロックの置き場。dev のアカウントにあり、全リポジトリで共用する
   LOCK_BUCKET: nagiyu-dev-lock
-  # dev へデプロイするときだけ、ロックを取る。差分を見るだけなら dev を変えないので取らない
-  USE_LOCK: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) == 'dev' && (github.event_name == 'push' || inputs.mode == 'deploy') }}
+  # 持ち越しへの付け替えだけを行う run。ロックの置き場に触れるだけで、ビルドも差分もデプロイも行わない
+  HOLD_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.hold-only }}
+  # dev へデプロイするときと、持ち越しに付け替えるときだけ、ロックを扱う。差分を見るだけなら dev を変えないので取らない
+  USE_LOCK: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) == 'dev' && (github.event_name == 'push' || inputs.mode == 'deploy' || inputs.hold-only) }}
 
 # 同じ環境のスタックを同時に更新しない。CDK のデプロイを途中で止めるとスタックが更新中のまま残るので、
 # 実行中の run は完走させ、待機中は最新の run だけを残す。
@@ -124,6 +132,13 @@ jobs:
         with:
           pr-number: ${{ inputs.pr-number }}
 
+      # prod にはロックが無いので、持ち越しへの付け替えは dev でしか意味を持たない
+      - name: Reject hold-only outside dev
+        if: env.HOLD_ONLY == 'true' && env.ENVIRONMENT != 'dev'
+        run: |
+          echo "::error::hold-only は dev のロックを付け替えるもので、環境に dev を選んだときだけ使える"
+          exit 1
+
       # PR を経ない push は、ロックを置けず、消す側も決まらないため、デプロイしない。決まりどおりに何もしない run を赤にしないよう、失敗にはしない
       - name: Decide whether to proceed
         id: gate
@@ -137,18 +152,19 @@ jobs:
             echo "proceed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - if: steps.gate.outputs.proceed == 'true'
+      # 持ち越しへの付け替えだけなら、ロックの置き場に触れるだけなので、コードもビルドも要らない
+      - if: steps.gate.outputs.proceed == 'true' && env.HOLD_ONLY != 'true'
         uses: actions/checkout@v4
 
       - name: Get web version from package.json
         id: get-version
-        if: steps.gate.outputs.proceed == 'true'
+        if: steps.gate.outputs.proceed == 'true' && env.HOLD_ONLY != 'true'
         run: echo "web=$(node -p "require('./web/package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - if: steps.gate.outputs.proceed == 'true'
+      - if: steps.gate.outputs.proceed == 'true' && env.HOLD_ONLY != 'true'
         run: npm ci
         working-directory: infra
-      - if: steps.gate.outputs.proceed == 'true'
+      - if: steps.gate.outputs.proceed == 'true' && env.HOLD_ONLY != 'true'
         run: npm run build
         working-directory: infra
 
@@ -159,7 +175,8 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       # ほかのブランチのロックがあれば、持ち主を警告に出し、deploy を false にして成功で終わる。
-      # develop で走るときは、先にマージ元の integration のロックを、持ち越しを含めてすべて消す
+      # develop で走るときは、先にマージ元の integration のロックを、持ち越しを含めてすべて消す。
+      # hold-only では、自分の PR のロックを持ち越しに付け替えるだけにし、deploy を false で返す。自分の PR のロックが無ければ失敗する
       - name: Take dev lock
         id: lock
         if: env.USE_LOCK == 'true' && steps.gate.outputs.proceed == 'true'
@@ -168,9 +185,10 @@ jobs:
           bucket: ${{ env.LOCK_BUCKET }}
           pr-number: ${{ steps.pr.outputs.pr-number }}
           hold: ${{ inputs.hold || false }}
+          hold-only: ${{ inputs.hold-only || false }}
           merged-from: ${{ steps.pr.outputs.head-ref }}
 
-      # ロックを取れなかった run は、差分も後続のデプロイも行わない。dev-lock は失敗にしないので、ここで止める
+      # ロックを取れなかった run と、持ち越しに付け替えただけの run は、差分も後続のデプロイも行わない。dev-lock は失敗にしないので、ここで止める
       - name: Decide whether to deploy
         id: lock-gate
         if: steps.gate.outputs.proceed == 'true'
