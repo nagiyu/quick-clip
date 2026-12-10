@@ -9,7 +9,7 @@ sources:
   - web/src/app/api/jobs/[jobId]/complete-upload/route.ts
   - web/src/app/page.tsx
   - web/src/app/jobs/[jobId]/page.tsx
-sources_hash: 45f531697172f470ad14e1d3cfc094aaac817fe9d864cbc5b64b1d03dfe00509
+sources_hash: 80eb67135b476338ee432107e995e0a0814d2e37cbf273c287c0e27ccff16aa2
 ---
 
 # AI 解析

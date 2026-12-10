@@ -16,7 +16,7 @@ sources:
   - core/src/libs/job.service.ts
   - core/src/repositories/dynamodb-highlight.repository.ts
   - core/src/repositories/dynamodb-job.repository.ts
-sources_hash: 10f6bd3fc7bc91b0f432c375ae5124c42d757e9d4302c8911eb9c5af568b52c6
+sources_hash: 556cd50ec946defaee1e61e7e2d66d2befba55caef81ebc2315236d840b0b52e
 ---
 
 # 抽出バッチ (extract)
