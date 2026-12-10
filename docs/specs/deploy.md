@@ -4,7 +4,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - infra/lib/github-actions-stack.ts
   - .github/workflows/deploy.yml
-sources_hash: 25ee82857a67f05c1f4a222a8fe57e1095274f2eb3e76926b63ccf0aca8ddb6e
+sources_hash: 0fcd4a29d7c014e8439752d06827b868cec14df13294734680e1d22aa95f8350
 ---
 
 # QuickClip のデプロイ先
@@ -95,7 +95,7 @@ dev へのデプロイ (push と、手動実行の `deploy`) では、`diff` の
 | 場面 | 振る舞い |
 |---|---|
 | push で、先頭のコミットをマージコミットに持つ PR を引けない | デプロイせずに、成功で終わる (`diff` の後続のジョブは走らない) |
-| ほかのブランチのロックがある | `diff` が失敗し、デプロイしない。ロックが消えたら、手動実行で流し直す |
+| ほかのブランチのロックがある | 持ち主を警告に出し、差分を取らずに `diff` が成功で終わる。後続のジョブは走らず、デプロイしない。ロックが消えたら、手動実行で流し直す |
 | 手動実行 | 渡した PR 番号をロックの持ち主にし、実行したブランチの最新を載せる。持ち越しを選ぶと、ロックのキーを `pr-{PR 番号}.hold` にする |
 | develop で走る | ロックを取る前に、マージ元の integration のロックを、持ち越しを含めてすべて消す |
 
