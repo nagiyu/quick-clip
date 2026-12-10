@@ -28,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - id: check
-        uses: nagiyu/nagiyu-workflows/.github/actions/npm-weekly-check@v0.7.0
+        uses: nagiyu/nagiyu-workflows/.github/actions/npm-weekly-check@v0.11.0
 
   issue:
     runs-on: ubuntu-latest
@@ -37,7 +37,7 @@ jobs:
     permissions:
       issues: write
     steps:
-      - uses: nagiyu/nagiyu-workflows/.github/actions/npm-weekly-check-issue@v0.7.0
+      - uses: nagiyu/nagiyu-workflows/.github/actions/npm-weekly-check-issue@v0.11.0
         with:
           title: ${{ needs.check.outputs.title }}
           body: ${{ needs.check.outputs.body }}
