@@ -17,12 +17,12 @@ import type {
 } from './highlight-extractor.service.js';
 import type { TranscriptSegment } from './transcription.service.js';
 
-const OPENAI_MODEL = 'gpt-5.6-luna';
+const OPENAI_MODEL = 'gpt-6-luna';
 /**
  * emotion-scoring 用の reasoning.effort。
  *
  * セグメントごとの構造化スコアリングであり、出力はスキーマで縛られた 0.0〜1.0 の数値。
- * dev 実測では reasoning/出力比 14.9% と全用途中で最も低い部類で、モデル自身もあまり
+ * gpt-5.6-luna での dev 実測では reasoning/出力比 14.9% と全用途中で最も低い部類で、モデル自身もあまり
  * reasoning を使っていない。これを踏まえ `none` に倒し reasoning コストを削る。
  *
  * 呼び出し回数は `SEGMENTS_PER_CHUNK` によるチャンク分割で決まるため、**動画の長さに比例

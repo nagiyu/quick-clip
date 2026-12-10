@@ -9,7 +9,7 @@ sources:
   - web/src/app/api/jobs/[jobId]/complete-upload/route.ts
   - web/src/app/page.tsx
   - web/src/app/jobs/[jobId]/page.tsx
-sources_hash: 45f531697172f470ad14e1d3cfc094aaac817fe9d864cbc5b64b1d03dfe00509
+sources_hash: 80eb67135b476338ee432107e995e0a0814d2e37cbf273c287c0e27ccff16aa2
 ---
 
 # AI 解析
@@ -21,7 +21,7 @@ OpenAI を使う 2 つの処理、[文字起こし](./transcript.md)と感情分
 | 処理 | 内容 |
 |---|---|
 | 文字起こし | 音声を発話の区間に分け、`gpt-transcribe` (日本語) でテキストにする |
-| 感情分析 | 文字起こしの各行に、`laugh`、`excite`、`touch`、`tension` の 4 つの感情を 0.0〜1.0 で付ける。モデルは `gpt-5.6-luna`。採点の指示は、ゲーム実況の文字起こしとして書いている |
+| 感情分析 | 文字起こしの各行に、`laugh`、`excite`、`touch`、`tension` の 4 つの感情を 0.0〜1.0 で付ける。モデルは `gpt-6-luna`。採点の指示は、ゲーム実況の文字起こしとして書いている |
 
 - 感情分析が各行に付ける 4 つの値を、感情スコアと呼ぶ。見どころの強さは、感情フィルターに応じて、この値から決まる
     - 感情フィルターは、見どころの抽出で重視する感情の指定。`laugh`、`excite`、`touch`、`tension` のいずれかなら、その感情の値を強さにする。`any` (既定) なら、4 つの感情の最大値を強さにする。どの場合も、感情が根拠の見どころには、一番高い感情が `dominantEmotion` として付く ([見どころ](./highlight.md))
