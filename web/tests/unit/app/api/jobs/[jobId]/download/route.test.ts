@@ -462,7 +462,24 @@ describe('POST /api/jobs/[jobId]/download', () => {
     expect(lambdaSend).not.toHaveBeenCalled();
   });
 
-  it('異常系: 見どころがすべて期限を過ぎている場合は 404 を返す', async () => {
+  it('異常系: 見どころが 0 件の場合は 400 の DOWNLOAD_NOT_AVAILABLE を返す', async () => {
+    mockGetByJobId.mockResolvedValue([]);
+
+    const response = await POST(mockRequest, {
+      params: Promise.resolve({ jobId: 'job-1' }),
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({
+      error: 'DOWNLOAD_NOT_AVAILABLE',
+      message: '採用された見どころがありません',
+    });
+    expect(s3Send).not.toHaveBeenCalled();
+    expect(lambdaSend).not.toHaveBeenCalled();
+  });
+
+  it('異常系: 見どころがすべて期限を過ぎている場合は 400 の DOWNLOAD_NOT_AVAILABLE を返す', async () => {
     mockGetByJobId.mockResolvedValue([
       {
         highlightId: 'h1',
@@ -479,8 +496,13 @@ describe('POST /api/jobs/[jobId]/download', () => {
     const response = await POST(mockRequest, {
       params: Promise.resolve({ jobId: 'job-1' }),
     });
+    const body = await response.json();
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(400);
+    expect(body).toEqual({
+      error: 'DOWNLOAD_NOT_AVAILABLE',
+      message: '採用された見どころがありません',
+    });
     expect(lambdaSend).not.toHaveBeenCalled();
   });
 

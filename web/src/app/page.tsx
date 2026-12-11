@@ -314,6 +314,9 @@ export default function Home() {
           const multipart = data.multipart;
           const totalChunks = multipart.uploadUrls.length;
           let completedChunks = 0;
+          // 1 パートが失敗した時点で中断するので、残りの PUT は送っても 404 になり帯域を無駄に使う。
+          // 失敗したら、送信中・送信待ちのパートをまとめて取り消す
+          const partsAbortController = new AbortController();
           const uploadPartsInParallel = async (): Promise<
             Array<{ PartNumber: number; ETag: string }>
           > => {
@@ -328,6 +331,7 @@ export default function Home() {
                     'Content-Type': ACCEPTED_FILE_TYPE,
                   },
                   body: chunk,
+                  signal: partsAbortController.signal,
                 });
 
                 const eTag = uploadResponse.headers.get('ETag');
@@ -353,6 +357,7 @@ export default function Home() {
           try {
             parts = await uploadPartsInParallel();
           } catch (uploadError) {
+            partsAbortController.abort();
             console.error(LOG_MESSAGES.UPLOAD_FAILED, uploadError);
             // 中断処理の失敗はユーザー体験に影響しないため console.error のみとする（設計方針）
             await fetch(`/api/jobs/${data.jobId}/abort-upload`, {
