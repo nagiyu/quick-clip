@@ -11,7 +11,7 @@ sources:
   - core/src/libs/job.service.ts
   - infra/lib/storage-stack.ts
   - infra/lib/dynamodb-stack.ts
-sources_hash: 508d820ecf92dfbe6c8a082e5d704db18d38a1e5469acae559018f69cf6c6b34
+sources_hash: f4235339ef10d4c58afba0fdeef5e548662493e34b0942eaeb27f73102fc193b
 ---
 
 # 見どころを受け取るまでの経路
@@ -40,7 +40,7 @@ flowchart TD
 1. **作成**: 画面が `POST /api/jobs` を呼ぶ。API は検査し、利用回数を数え、ジョブを保存して、アップロード用の署名付き URL を返す ([ジョブ API](../api/jobs.md)、[利用回数の流れ](./usage-metering.md))
 2. **アップロード**
     - 100 MiB 未満: ブラウザが URL へ 1 回の `PUT` を行う。Batch への投入は、作成のときに済んでいる。投入された Batch が先に動き出すので、S3 に動画が届くまで、入力を取りに行って待つ ([抽出バッチ](../batch/extract.md))
-    - 100 MiB 以上: 50 MiB ずつに分け、すべてを並列で `PUT` する。進捗は完了した数で出す。成功したら `complete-upload` で完了を伝え、API が S3 の分割アップロードを完了して Batch に投入する。`PUT` が 1 つでも失敗したら `abort-upload` で中断する
+    - 100 MiB 以上: 50 MiB ずつに分け、すべてを並列で `PUT` する。進捗は完了した数で出す。成功したら `complete-upload` で完了を伝え、API が S3 の分割アップロードを完了して Batch に投入する。`PUT` が 1 つでも失敗したら、残りの `PUT` を取り消し、`abort-upload` で中断する
 3. **投入**: ファイルサイズと動画の長さから[ジョブ定義のサイズ](../term/job-definition-size.md)を選び、Batch に 1 件投入する。画面は、動画の送信が終わると `/jobs/{jobId}` に移る。100 MiB 未満は `PUT` の成功のあと、分割は `complete-upload` の成功のあと
 4. **処理**: [抽出バッチ](../batch/extract.md)が、取得、解析、切り出し、保存の順に進め、段階と解析の内訳をジョブに書く。見どころは、クリップを S3 に置いたあとに保存するので、見どころが見えるときは、全クリップが `GENERATED` になっている
 5. **確認**: 処理状況画面が `GET /api/jobs/{jobId}` を 5 秒ごとに呼ぶ。API は Batch の状態から `PENDING`、`PROCESSING`、`COMPLETED`、`FAILED` を求めて返す ([ジョブとステータス](../term/job.md))。完了後も止めない。`COMPLETED` で広告が終わると (広告がなければすぐ)、「見どころを確認する」が出る

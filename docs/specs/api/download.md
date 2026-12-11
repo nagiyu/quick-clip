@@ -5,7 +5,7 @@ sources:
   - web/src/lib/server/aws.ts
   - web/src/lib/api-error-reporting.ts
   - core/src/libs/highlight.service.ts
-sources_hash: 2a83fb6745248379a41e66593f2684affd76c71631bd02c4a36d75655744074e
+sources_hash: 4383889c46879a908b44ae77c8d386f97d02dfb84ac7eec5474f814a1e720ada
 ---
 
 # ダウンロード API
@@ -44,8 +44,7 @@ sources_hash: 2a83fb6745248379a41e66593f2684affd76c71631bd02c4a36d75655744074e
 | 条件 | 状態 | `error` | `message` |
 |---|---|---|---|
 | 開始、取得: ジョブがない、または期限を過ぎている | 404 | `JOB_NOT_FOUND` | 指定されたジョブが見つかりません |
-| 開始: ジョブに見どころが 1 件もない (期限を過ぎた見どころだけのときを含む) | 404 | `JOB_NOT_FOUND` | 指定されたジョブが見つかりません |
-| 開始: 採用した見どころがない | 400 | `DOWNLOAD_NOT_AVAILABLE` | 採用された見どころがありません |
+| 開始: 採用した見どころがない (見どころが 1 件もないとき、期限を過ぎた見どころだけのときを含む) | 400 | `DOWNLOAD_NOT_AVAILABLE` | 採用された見どころがありません |
 | 開始: 採用した見どころに `FAILED` がある | 409 | `CLIP_GENERATION_FAILED` | 採用された見どころに生成に失敗したクリップがあります。リトライするか、採用を外してください |
 | 開始: 採用した見どころに `PENDING` か `GENERATING` がある | 409 | `CLIP_GENERATION_INCOMPLETE` | 採用された見どころのクリップ生成が完了していません |
 | 開始: 想定外の例外 | 500 | `INTERNAL_SERVER_ERROR` | ダウンロードの準備に失敗しました |
