@@ -9,7 +9,7 @@ COPY web ./web/
 COPY batch ./batch/
 COPY lambda ./lambda/
 
-RUN npm install --prefer-offline --no-audit
+RUN npm ci
 RUN npm run build --workspace=@nagiyu/quick-clip-core
 RUN npm run build --workspace=@nagiyu/quick-clip-batch
 
