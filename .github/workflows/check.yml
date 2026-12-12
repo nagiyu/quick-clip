@@ -23,7 +23,7 @@ jobs:
 
     # E2E と同じ OS・Node で検査するため、共通イメージの上で動かす
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v4
 
     # コンテナのジョブでは run の既定のシェルが sh になり、bash の構文が通らない
     defaults:
@@ -67,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
 
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v4
 
     defaults:
       run:
@@ -95,7 +95,7 @@ jobs:
     runs-on: ubuntu-latest
 
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v4
 
     defaults:
       run:
@@ -119,7 +119,7 @@ jobs:
     runs-on: ubuntu-latest
 
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v4
 
     defaults:
       run:
@@ -148,7 +148,7 @@ jobs:
 
     # 他の検査と同じ実行環境で確かめるため、共通イメージの上で動かす。docker のデーモンはランナーのものを使う
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v4
 
     defaults:
       run:
@@ -198,7 +198,7 @@ jobs:
     # ブラウザと OS の依存を実行のたびに apt で取ると、ランナーの置き場所で数十分止まるため、前もって入れたイメージの上で動かす。
     # WebKit は使うデバイスのジョブだけに入れる
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:${{ startsWith(matrix.project, 'webkit-') && 'webkit' || 'chromium' }}-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:${{ startsWith(matrix.project, 'webkit-') && 'webkit' || 'chromium' }}-v4
 
     defaults:
       run:

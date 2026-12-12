@@ -24,11 +24,11 @@
     "@aws-sdk/client-s3": "^3.1063.0",
     "@aws-sdk/lib-dynamodb": "^3.1063.0",
     "@aws-sdk/s3-request-presigner": "^3.1063.0",
-    "@nagiyu/aws": "^0.2.1",
-    "@nagiyu/common": "^0.2.1",
-    "@nagiyu/nextjs": "^0.2.2",
+    "@nagiyu/aws": "^0.4.0",
+    "@nagiyu/common": "^0.3.0",
+    "@nagiyu/nextjs": "^0.3.0",
     "@nagiyu/quick-clip-core": "*",
-    "@nagiyu/ui": "^0.3.0",
+    "@nagiyu/ui": "^0.4.0",
     "next-auth": "^5.0.0-beta.32"
   }
 }
