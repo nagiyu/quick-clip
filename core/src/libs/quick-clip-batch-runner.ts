@@ -10,6 +10,7 @@ import { HighlightAggregationService } from './highlight-aggregation.service.js'
 import { JobService } from './job.service.js';
 import type { AnalysisProgress, BatchStage, Highlight, Job } from '../types.js';
 import type { EmotionFilter, EmotionHighlightScore } from './highlight-extractor.service.js';
+import type { EmotionScoringMethod } from './batch-job-input.js';
 import { FfmpegVideoAnalyzer } from './ffmpeg-video-analyzer.js';
 import { MotionHighlightService } from './motion-highlight.service.js';
 import { VolumeHighlightService } from './volume-highlight.service.js';
@@ -18,6 +19,7 @@ import { createOpenAIClient } from './openai-client.js';
 import { TranscriptionService } from './transcription.service.js';
 import type { TranscriptSegment } from './transcription.service.js';
 import { EmotionHighlightService } from './emotion-highlight.service.js';
+import { DecisionsEmotionHighlightService } from './decisions-emotion-highlight.service.js';
 import { sleep, toErrorMessage } from '@nagiyu/common';
 import { createUsageRepository } from '../repositories/factory.js';
 import { UsageService } from './usage.service.js';
@@ -40,6 +42,8 @@ export type QuickClipBatchRunInput = {
   aiAnalysis?: boolean;
   /** 感情フィルター（未指定時は 'any'）。 */
   emotionFilter?: EmotionFilter;
+  /** 感情分析の方式（未指定時は 'responses'）。 */
+  emotionScoringMethod?: EmotionScoringMethod;
 };
 
 const ERROR_MESSAGES = {
@@ -236,7 +240,8 @@ const buildHighlights = async (
   awsRegion: string,
   openAiApiKey?: string,
   emotionFilter?: EmotionFilter,
-  maxDurationSec?: number
+  maxDurationSec?: number,
+  emotionScoringMethod?: EmotionScoringMethod
 ): Promise<BuildHighlightsResult> => {
   const { size: videoFileSizeBytes } = await stat(localPath);
   console.info(`[buildHighlights] 開始: jobId=${jobId} videoFileSize=${videoFileSizeBytes}bytes`);
@@ -321,7 +326,11 @@ const buildHighlights = async (
     await updateAnalysisProgress(jobId, { ...progress }, tableName, awsRegion);
 
     try {
-      const emotionService = new EmotionHighlightService(createOpenAIClient(openAiApiKey));
+      const openAiClient = createOpenAIClient(openAiApiKey);
+      const emotionService =
+        emotionScoringMethod === 'decisions'
+          ? new DecisionsEmotionHighlightService(openAiClient)
+          : new EmotionHighlightService(openAiClient);
       console.info(`[buildHighlights] 感情分析開始: jobId=${jobId}`);
       emotionScores = await emotionService.getScores(
         segments,
@@ -478,7 +487,8 @@ const runExtract = async (env: QuickClipBatchRunInput): Promise<void> => {
     // 環境変数だけでなくジョブの記録も見るのは、AI_ANALYSIS を渡さない版の web が投入したジョブでも崩れないようにするため
     env.aiAnalysis === false || job.aiAnalysis === false ? undefined : env.openAiApiKey,
     env.emotionFilter,
-    job.maxDurationSec
+    job.maxDurationSec,
+    env.emotionScoringMethod
   );
 
   console.info(`[runExtract] clipping ステージ開始: jobId=${env.jobId}`);

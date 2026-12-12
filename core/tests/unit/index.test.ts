@@ -1,6 +1,7 @@
 import {
   BATCH_JOB_ENV_NAMES,
   DEFAULT_EMOTION_FILTER,
+  DEFAULT_EMOTION_SCORING_METHOD,
   EMOTION_FILTERS,
   readBatchJobInput,
   toBatchJobEnvironment,
@@ -10,6 +11,7 @@ import {
   JobService,
   TranscriptionService,
   EmotionHighlightService,
+  DecisionsEmotionHighlightService,
   createOpenAIClient,
   selectJobDefinition,
   type BatchStage,
@@ -39,12 +41,13 @@ describe('quick-clip core exports', () => {
       command: 'extract',
       jobId: 'job-1',
       emotionFilter: DEFAULT_EMOTION_FILTER,
+      emotionScoringMethod: DEFAULT_EMOTION_SCORING_METHOD,
       aiAnalysis: true,
     };
 
     expect(BATCH_JOB_ENV_NAMES.JOB_ID).toBe('JOB_ID');
     expect(EMOTION_FILTERS).toContain(input.emotionFilter);
-    expect(toBatchJobEnvironment(input)).toHaveLength(4);
+    expect(toBatchJobEnvironment(input)).toHaveLength(5);
     expect(readBatchJobInput({ BATCH_COMMAND: 'extract', JOB_ID: 'job-1' })).toEqual(input);
   });
 
@@ -193,6 +196,7 @@ describe('quick-clip core exports', () => {
   it('感情分析サービスがエクスポートされている', () => {
     expect(TranscriptionService).toBeDefined();
     expect(EmotionHighlightService).toBeDefined();
+    expect(DecisionsEmotionHighlightService).toBeDefined();
     expect(createOpenAIClient).toBeDefined();
   });
 });

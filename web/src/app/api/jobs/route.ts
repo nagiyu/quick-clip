@@ -1,6 +1,6 @@
 import { createJobRepository, type Job } from '@nagiyu/quick-clip-core';
 import { COMMON_ERROR_MESSAGES } from '@nagiyu/common';
-import type { EmotionFilter } from '@nagiyu/quick-clip-core';
+import type { EmotionFilter, EmotionScoringMethod } from '@nagiyu/quick-clip-core';
 import { CreateMultipartUploadCommand, UploadPartCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createPresignedUploadUrl } from '@nagiyu/aws';
@@ -16,7 +16,7 @@ import {
   type PendingCookie,
 } from '@/lib/server/usage-context';
 import { releaseUsageBeforeJob, releaseUsageForJob, reserveUsage } from '@/lib/server/usage-flow';
-import { VALID_EMOTION_FILTERS } from '@/lib/server/emotion-filter';
+import { VALID_EMOTION_FILTERS, VALID_EMOTION_SCORING_METHODS } from '@/lib/server/emotion-filter';
 import { JobDomainService } from '@/lib/server/domain-services';
 import { submitExtractJob } from '@/lib/server/submit-extract-job';
 import {
@@ -39,6 +39,7 @@ type CreateJobRequest = {
   fileSize: number;
   contentType?: string;
   emotionFilter?: EmotionFilter;
+  emotionScoringMethod?: EmotionScoringMethod;
   durationSec?: number;
   /** AI 解析 (文字起こし + 感情分析) の希望。省略時は AI ありを試し、残りが無ければ AI なし */
   aiAnalysis?: boolean;
@@ -60,6 +61,13 @@ const isCreateJobRequest = (body: Record<string, unknown>): body is CreateJobReq
   if (
     body.emotionFilter !== undefined &&
     (typeof body.emotionFilter !== 'string' || !VALID_EMOTION_FILTERS.has(body.emotionFilter))
+  ) {
+    return false;
+  }
+  if (
+    body.emotionScoringMethod !== undefined &&
+    (typeof body.emotionScoringMethod !== 'string' ||
+      !VALID_EMOTION_SCORING_METHODS.has(body.emotionScoringMethod))
   ) {
     return false;
   }
@@ -147,6 +155,7 @@ const createUploadResponse = async (
     fileSize: body.fileSize,
     durationSec: body.durationSec,
     emotionFilter: body.emotionFilter,
+    emotionScoringMethod: body.emotionScoringMethod,
     aiAnalysis,
   });
 

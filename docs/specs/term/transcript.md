@@ -5,7 +5,7 @@ sources:
   - web/src/app/api/jobs/[jobId]/transcript/route.ts
   - web/src/app/jobs/[jobId]/highlights/page.tsx
   - lambda/zip/src/handler.ts
-sources_hash: fd0d3584c61eb94d3b12e46bc3e049707fdc35ccaa645e0ebf856c398dbbb066
+sources_hash: 20b95bdac48001bd1588acd34cefe3c6593ea28dc61f747f873b387bcd5f5671
 ---
 
 # 文字起こし
