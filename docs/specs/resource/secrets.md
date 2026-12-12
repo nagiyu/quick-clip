@@ -6,7 +6,7 @@ sources:
   - infra/bin/app.ts
   - .github/workflows/deploy.yml
   - batch/src/lib/environment.ts
-sources_hash: ebff90f0313c52c0ce6b435d50324bd91fd6bae49a0c5b6f8ea8ac82a812a335
+sources_hash: a1bbeec7af511f6733a9b1154b0d2bce6036d9206300a8bbe11ded25b0be6777
 ---
 
 # シークレット
