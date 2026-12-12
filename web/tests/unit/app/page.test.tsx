@@ -794,6 +794,84 @@ describe('Home', () => {
     });
   });
 
+  describe('送信中のファイルの選び直し', () => {
+    const startUpload = async () => {
+      global.fetch = withUsage(
+        jest.fn().mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ jobId: 'job-1', uploadUrl: 'https://example.com/upload' }),
+        })
+      );
+      render(<HomeWithAuth />);
+      const file = selectFile();
+      fireEvent.click(screen.getByRole('button', { name: 'アップロードして処理開始' }));
+      await waitFor(() => {
+        expect(mockXHR.send).toHaveBeenCalled();
+      });
+      return file;
+    };
+
+    const otherFile = () => new File(['note'], 'note.txt', { type: 'text/plain' });
+
+    it('送信中はドロップ領域を無効として示し、クリックとキーでダイアログを開かない', async () => {
+      await startUpload();
+      const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+      const clickSpy = jest.spyOn(fileInput, 'click');
+      const dropZone = screen.getByRole('button', { name: '動画ファイルを選択' });
+
+      fireEvent.click(dropZone);
+      fireEvent.keyDown(dropZone, { key: 'Enter' });
+
+      expect(clickSpy).not.toHaveBeenCalled();
+      expect(dropZone).toHaveAttribute('aria-disabled', 'true');
+      expect(dropZone).toHaveAttribute('tabindex', '-1');
+      expect(fileInput).toBeDisabled();
+    });
+
+    it('送信中にドロップしても、表示は送っているファイルのまま変わらない', async () => {
+      await startUpload();
+      const dropZone = screen.getByRole('button', { name: '動画ファイルを選択' });
+
+      const dropEvent = new Event('drop', { bubbles: true, cancelable: true });
+      Object.defineProperty(dropEvent, 'dataTransfer', { value: { files: [otherFile()] } });
+      fireEvent(dropZone, dropEvent);
+
+      expect(dropEvent.defaultPrevented).toBe(true);
+      expect(screen.getByText(/選択中: input\.mp4/)).toBeInTheDocument();
+      expect(screen.queryByText(/選択中: note\.txt/)).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('MP4 形式の動画ファイルのみアップロードできます')
+      ).not.toBeInTheDocument();
+    });
+
+    it('送信中に入力の change が届いても、選択を変えない', async () => {
+      await startUpload();
+      const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+
+      fireEvent.change(fileInput, { target: { files: [otherFile()] } });
+
+      expect(screen.getByText(/選択中: input\.mp4/)).toBeInTheDocument();
+      expect(screen.queryByText(/選択中: note\.txt/)).not.toBeInTheDocument();
+    });
+
+    it('失敗して送信状態が戻ったら、また選び直せる', async () => {
+      await startUpload();
+      act(() => {
+        mockXHR.status = 500;
+        mockXHR.onload?.();
+      });
+      await waitFor(() => {
+        expect(screen.getByText('動画ファイルのアップロードに失敗しました')).toBeInTheDocument();
+      });
+      const dropZone = screen.getByRole('button', { name: '動画ファイルを選択' });
+      expect(dropZone).toHaveAttribute('aria-disabled', 'false');
+
+      fireEvent.drop(dropZone, { dataTransfer: { files: [otherFile()] } });
+
+      expect(screen.getByText(/選択中: note\.txt/)).toBeInTheDocument();
+    });
+  });
+
   describe('離脱時の警告', () => {
     const dispatchBeforeUnload = () => {
       const event = new Event('beforeunload', { cancelable: true });

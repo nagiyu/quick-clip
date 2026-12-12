@@ -162,7 +162,18 @@ export default function Home() {
   // ボタンは画面に 1 組だけにするため、長さ超過とサーバーのエラーの案内を合わせてエラー表示の下に出す
   const errorGuidance = resolveErrorGuidance(durationCheck?.exceeded === true, limitCode, tier);
 
+  const openFileDialog = () => {
+    if (isSubmitting) {
+      return;
+    }
+    fileInputRef.current?.click();
+  };
+
   const setSelectedFile = (selected: File | null) => {
+    // 送信中に選び直させると、表示が新しいファイルに変わる一方で、裏では最初のファイルの転送が続く
+    if (isSubmitting) {
+      return;
+    }
     setFile(selected);
     setDurationSec(undefined);
     setLimitCode(null);
@@ -189,7 +200,11 @@ export default function Home() {
   };
 
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
+    // 送信中も既定の動作は止める。止めないとブラウザがドロップしたファイルを開いて画面を離れる
     event.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
     setIsDragging(true);
   };
 
@@ -439,19 +454,20 @@ export default function Home() {
               borderColor: isDragging ? 'primary.main' : 'divider',
               backgroundColor: isDragging ? 'action.hover' : 'background.paper',
               mb: 2,
-              cursor: 'pointer',
+              cursor: isSubmitting ? 'not-allowed' : 'pointer',
             }}
-            onClick={() => fileInputRef.current?.click()}
+            onClick={openFileDialog}
             onDragOver={onDragOver}
             onDragLeave={onDragLeave}
             onDrop={onDrop}
             role="button"
-            tabIndex={0}
+            tabIndex={isSubmitting ? -1 : 0}
             aria-label="動画ファイルを選択"
+            aria-disabled={isSubmitting}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
-                fileInputRef.current?.click();
+                openFileDialog();
               }
             }}
           >
@@ -467,6 +483,7 @@ export default function Home() {
               type="file"
               accept={ACCEPTED_FILE_TYPE}
               hidden
+              disabled={isSubmitting}
               onChange={onSelectFile}
             />
           </Paper>
