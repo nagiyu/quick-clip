@@ -27,6 +27,7 @@ const ERROR_MESSAGES = {
 } as const;
 
 const ZIP_KEY = (jobId: string): string => `outputs/${jobId}/clips.zip`;
+const ZIP_FILE_NAME = (jobId: string): string => `${jobId}-clips.zip`;
 const ZIP_PRESIGNED_URL_EXPIRES_IN = 300;
 
 const jobNotFoundResponse = (): NextResponse =>
@@ -76,13 +77,15 @@ export const GET = withApiErrorReporting(
         bucketName,
         key: ZIP_KEY(jobId),
         expiresIn: ZIP_PRESIGNED_URL_EXPIRES_IN,
+        // 署名付き URL は別オリジンで <a download> の名前が効かないため、S3 の応答で保存名を指定する
+        fileName: ZIP_FILE_NAME(jobId),
       },
       s3Client
     );
 
     return NextResponse.json({
       jobId,
-      fileName: `${jobId}-clips.zip`,
+      fileName: ZIP_FILE_NAME(jobId),
       downloadUrl,
     });
   }

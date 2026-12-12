@@ -7,7 +7,7 @@ import { errorReporter } from '@/lib/api-error-reporting';
 import type { HighlightRepository } from '@nagiyu/quick-clip-core';
 import { getLambdaClient, getS3Client } from '@/lib/server/aws';
 import { GET, POST } from '@/app/api/jobs/[jobId]/download/route';
-import { DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 
 type DownloadResponse = {
   jobId: string;
@@ -99,6 +99,24 @@ describe('GET /api/jobs/[jobId]/download', () => {
       fileName: 'job-1-clips.zip',
       downloadUrl: 'https://example.com/clips.zip?signed=1',
     });
+  });
+
+  it('正常系: 署名URL に保存名 {jobId}-clips.zip を指定する', async () => {
+    s3Send.mockResolvedValue({});
+
+    await GET(mockRequest, {
+      params: Promise.resolve({ jobId: 'job-1' }),
+    });
+
+    expect(mockGetSignedUrl).toHaveBeenCalledTimes(1);
+    const command = mockGetSignedUrl.mock.calls[0][1] as GetObjectCommand;
+    expect(command).toBeInstanceOf(GetObjectCommand);
+    expect(command.input).toMatchObject({
+      Bucket: 'test-bucket',
+      Key: 'outputs/job-1/clips.zip',
+      ResponseContentDisposition: expect.stringContaining('filename="job-1-clips.zip"'),
+    });
+    expect(mockGetSignedUrl.mock.calls[0][2]).toEqual({ expiresIn: 300 });
   });
 
   it('正常系: ZIP が S3 に存在しない場合は202を返す', async () => {

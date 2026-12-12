@@ -18,7 +18,7 @@
     "@aws-sdk/client-dynamodb": "^3.1063.0",
     "@aws-sdk/client-s3": "^3.1063.0",
     "@aws-sdk/lib-dynamodb": "^3.1063.0",
-    "@nagiyu/aws": "^0.2.1",
+    "@nagiyu/aws": "^0.4.0",
     "@nagiyu/common": "^0.2.1",
     "jszip": "^3.10.1",
     "openai": "^7.5.0",
