@@ -2,7 +2,7 @@
 sources:
   - web/src/lib/privacy-policy.ts
   - web/src/app/layout.tsx
-sources_hash: 30afe0b81de08cea76e86b69b7f4cd6b4f74a97eaa8a3aa7e3ca15f49e225a72
+sources_hash: 158b2131fba9724d670bfe607af7ec326ef73484df89cc5371b10df18d203e51
 ---
 
 # プライバシーポリシー

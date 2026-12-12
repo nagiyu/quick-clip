@@ -1,6 +1,7 @@
 import { createHealthRoute } from '@nagiyu/nextjs';
+import { getAppVersion } from '@/lib/app-version';
 
 export const GET = createHealthRoute({
   service: 'quick-clip',
-  version: process.env.APP_VERSION || '1.0.0',
+  version: getAppVersion(),
 });
