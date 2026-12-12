@@ -455,6 +455,8 @@ export default function Home() {
               backgroundColor: isDragging ? 'action.hover' : 'background.paper',
               mb: 2,
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
+              // 送信中は選び直せないことを、見た目でも分かるようにする
+              opacity: isSubmitting ? 0.6 : 1,
             }}
             onClick={openFileDialog}
             onDragOver={onDragOver}

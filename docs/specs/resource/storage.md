@@ -10,7 +10,7 @@ sources:
   - core/src/libs/quick-clip-batch-runner.ts
   - lambda/clip/src/handler.ts
   - lambda/zip/src/handler.ts
-sources_hash: 77f71a0b0806ac80eeb29b9b0347614488c1e7f70a894f74a1c9c5a3c81418a5
+sources_hash: c2d6f31c2e61c7df98949dff57f73e974d9685e7340ae8dcc133c23880295d1a
 ---
 
 # ストレージ
