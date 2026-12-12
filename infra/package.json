@@ -26,8 +26,8 @@
     "source-map-support": "^0.5.21"
   },
   "devDependencies": {
-    "@nagiyu/eslint-config": "^0.1.1",
-    "@nagiyu/toolchain": "^0.2.0",
+    "@nagiyu/eslint-config": "^0.2.0",
+    "@nagiyu/toolchain": "^0.3.0",
     "aws-cdk": "^2.1143.0"
   },
   "engines": {

@@ -109,7 +109,7 @@ jobs:
 
     # 検査と同じ実行環境でビルドとデプロイを行うため、共通イメージの上で動かす。docker のデーモンはランナーのものを使う
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v4
 
     # コンテナのジョブでは run の既定のシェルが sh になり、bash の構文が通らない
     defaults:
@@ -230,7 +230,7 @@ jobs:
     environment: ${{ needs.diff.outputs.environment }}
 
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v4
 
     defaults:
       run:
@@ -269,7 +269,7 @@ jobs:
     environment: ${{ needs.diff.outputs.environment }}
 
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v4
 
     defaults:
       run:
@@ -325,7 +325,7 @@ jobs:
     environment: ${{ needs.diff.outputs.environment }}
 
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v4
 
     defaults:
       run:
@@ -369,7 +369,7 @@ jobs:
     environment: ${{ needs.diff.outputs.environment }}
 
     container:
-      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v4
 
     defaults:
       run:
