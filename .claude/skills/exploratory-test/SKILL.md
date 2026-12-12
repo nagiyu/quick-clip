@@ -49,7 +49,7 @@ description: Quick Clip の探索的テストの、サービスに固有の部�
 
 - ブラウザでは web を `http://localhost:<W>` で開く。`next dev` は `allowedDevOrigins` に無いオリジンからの `/_next/*` を拒むので、`127.0.0.1:<W>` で開くと JS が動かず、ファイルを選んでも何も起きない (サーバーログに `Blocked cross-origin request to Next.js dev resource` が出る)。curl で API を叩くのは `127.0.0.1` でもよい。
 - `transcript.json` の本文は `[{start,end,text}]` の配列そのもの。`{segments:[...]}` の形で置くと、見どころ確認画面が落ちる。
-- `seedJob` のジョブは `durationSec` を持たないので、時刻の上限の判定は試せない。試すなら、アップロードで作ったジョブを使う。
+- `seedJob` のジョブは `durationSec` を持たないので、時刻の上限の判定は試せない。試すなら、`curl -X POST http://127.0.0.1:<W>/api/jobs -H 'Content-Type: application/json' -d '{"fileName":"a.mp4","fileSize":1000,"durationSec":120}'` で作ったジョブを、`setBatch {jobId,status:"SUCCEEDED"}` と `seedHighlight` で仕上げる。画面からアップロードしなくて済む。
 - マルチパートを試す大きなファイルは、`truncate -s 120M <作業ディレクトリ>/big.mp4` の疎なファイルで足りる (3 パートになる)。
 
 - seed (`POST /__admin/...`): `seedJob {jobId,batchStatus,batchStage,analysisProgress,errorMessage}`、`seedHighlight {jobId,highlightId,order,startSec,endSec,status,clipStatus,dominantEmotion}`。引数は camelCase で、偽のサーバーが実データと同じ PascalCase (`BatchJobID` / `ClipStatus` など) に直して保存する。API が作ったジョブにも `setBatch` が効く。
@@ -63,6 +63,7 @@ description: Quick Clip の探索的テストの、サービスに固有の部�
 - `putObject` の `key` は、先頭にバケット名を付ける (`qc-bucket/outputs/<jobId>/transcript.json`)。付けないと NoSuchKey になり、文字起こしは空で返る。
 - 偽のサーバーは UpdateItem の `ADD` に対応していない。利用回数が増えないので、利用上限の画面は `page.route` で `/api/usage` と `/api/jobs` をモックして見る。
 - `s3PutFail` は単一の PUT にだけ効き、マルチパートの UploadPart には効かない。
+- 見どころの更新の 409 (作り直しの最中) は、`behavior {clipDelayMs:60000}` にして時刻を直し、作り直しが終わる前に、別のタブか curl で同じ見どころを更新すると出る (作り直しの最中は、画面の時刻の入力が止まるため)。
 
 ### 勘所の足し方
 
