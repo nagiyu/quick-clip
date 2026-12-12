@@ -30,7 +30,12 @@ description: Quick Clip の探索的テストの、サービスに固有の部�
 
 インメモリ DB の仕組みが無いので、偽の AWS に向ける。
 
-1. 偽の AWS を起動する: `FAKE_PORT=<F> node <SCRIPTS>/fake-aws/quick-clip-fake-aws.js` (`setsid` で起動し、グループ ID を控える)。DynamoDB / S3 (マルチパートを含む) / Batch / Lambda を 1 ポートで動かす。
+1. 偽の AWS を起動する。DynamoDB / S3 (マルチパートを含む) / Batch / Lambda を 1 ポートで動かす。グループ ID は、`pgrep` で探さず、起動するシェルに自分で書き出させる。スクリプトのパスはどの担当でも同じなので、`pgrep` で探すと、先に起動したほかの担当のものを拾い、後片付けでそちらを止めてしまう。
+
+    ```bash
+    FAKE_PORT=<F> setsid bash -c 'echo $$ > <作業ディレクトリ>/fake.pgid; exec node <SCRIPTS>/fake-aws/quick-clip-fake-aws.js' > <作業ディレクトリ>/fake.log 2>&1 < /dev/null &
+    ```
+
 2. `.env.test` が無いので、`DOTENV_CONFIG_PATH` と `NODE_OPTIONS` の指定は外し、環境変数を直接渡す。web は次の環境変数を渡して起動する。ETag を CORS で expose する必要があるが、偽のサーバーは既定で expose する。
 
     ```
@@ -41,6 +46,7 @@ description: Quick Clip の探索的テストの、サービスに固有の部�
     DYNAMODB_TABLE_NAME / S3_BUCKET=qc-bucket / BATCH_JOB_QUEUE_ARN / BATCH_JOB_DEFINITION_PREFIX
     CLIP_REGENERATE_FUNCTION_NAME / ZIP_GENERATOR_FUNCTION_NAME=ダミー
     AUTH_SECRET=ダミー
+    NEXT_PUBLIC_AUTH_URL=ダミーの URL (空だと「ログインする」「プランを見る」が相対パスになり、404 になる)
     ```
 
 偽の AWS は、`localhost` ではなく `127.0.0.1` で向ける (S3 が path-style になる)。
@@ -63,6 +69,9 @@ description: Quick Clip の探索的テストの、サービスに固有の部�
 - `putObject` の `key` は、先頭にバケット名を付ける (`qc-bucket/outputs/<jobId>/transcript.json`)。付けないと NoSuchKey になり、文字起こしは空で返る。
 - 偽のサーバーは UpdateItem の `ADD` に対応していない。利用回数が増えないので、利用上限の画面は `page.route` で `/api/usage` と `/api/jobs` をモックして見る。
 - `s3PutFail` は単一の PUT にだけ効き、マルチパートの UploadPart には効かない。
+- `seedJob` の `analysisProgress` は、オブジェクトで渡すか省く。文字列 (`"50"`) を渡すと、そのジョブの API がすべて壊れる (取得は 404、ほかは 500)。
+- 画面には、Next のルートのアナウンサーとして、空の `[role=alert]` がいつもある。エラーの文は `.MuiAlert-message` で取る。
+- 動画の長さの判定は、`ffmpeg -f lavfi -i color=c=black:s=64x36:r=1 -t 3700 -c:v libx264 -preset ultrafast <作業ディレクトリ>/long.mp4` で作る、約 50KB の 62 分の動画で試せる。headless の chromium でも長さを読める。
 - 見どころの更新の 409 (作り直しの最中) は、`behavior {clipDelayMs:60000}` にして時刻を直し、作り直しが終わる前に、別のタブか curl で同じ見どころを更新すると出る (作り直しの最中は、画面の時刻の入力が止まるため)。
 
 ### 勘所の足し方
