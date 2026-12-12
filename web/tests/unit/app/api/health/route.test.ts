@@ -18,7 +18,7 @@ describe('GET /api/health', () => {
     expect(body).toMatchObject({
       status: 'ok',
       service: 'quick-clip',
-      version: '1.0.0',
+      version: '0.1.0',
     });
     expect(body).toHaveProperty('timestamp');
   });
