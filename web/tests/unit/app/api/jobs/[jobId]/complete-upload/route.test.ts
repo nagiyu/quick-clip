@@ -461,6 +461,7 @@ describe('POST /api/jobs/[jobId]/complete-upload', () => {
       'BATCH_COMMAND',
       'JOB_ID',
       'EMOTION_FILTER',
+      'EMOTION_SCORING_METHOD',
       'AI_ANALYSIS',
     ]);
   });
@@ -489,6 +490,66 @@ describe('POST /api/jobs/[jobId]/complete-upload', () => {
         }),
       })
     );
+  });
+
+  it('正常系: emotionScoringMethod未指定時はBatch envにEMOTION_SCORING_METHOD=responsesが設定される', async () => {
+    await POST(
+      createRequest({ uploadId: 'upload-1', parts: [{ PartNumber: 1, ETag: '"etag-1"' }] }),
+      { params: Promise.resolve({ jobId: 'job-1' }) }
+    );
+
+    expect(batchSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          containerOverrides: expect.objectContaining({
+            environment: expect.arrayContaining([
+              { name: 'EMOTION_SCORING_METHOD', value: 'responses' },
+            ]),
+          }),
+        }),
+      })
+    );
+  });
+
+  it('正常系: emotionScoringMethod指定時はBatch envに反映される', async () => {
+    await POST(
+      createRequest({
+        uploadId: 'upload-1',
+        parts: [{ PartNumber: 1, ETag: '"etag-1"' }],
+        emotionScoringMethod: 'decisions',
+      }),
+      { params: Promise.resolve({ jobId: 'job-1' }) }
+    );
+
+    expect(batchSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          containerOverrides: expect.objectContaining({
+            environment: expect.arrayContaining([
+              { name: 'EMOTION_SCORING_METHOD', value: 'decisions' },
+            ]),
+          }),
+        }),
+      })
+    );
+  });
+
+  it('異常系: 不正なemotionScoringMethodは400を返す', async () => {
+    const response = await POST(
+      createRequest({
+        uploadId: 'upload-1',
+        parts: [{ PartNumber: 1, ETag: '"etag-1"' }],
+        emotionScoringMethod: 'invalid',
+      }),
+      { params: Promise.resolve({ jobId: 'job-1' }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: 'INVALID_REQUEST',
+      message: 'リクエストが不正です',
+    });
+    expect(batchSend).not.toHaveBeenCalled();
   });
 
   it('異常系: 不正なemotionFilterは400を返す', async () => {
@@ -536,6 +597,10 @@ describe('POST /api/jobs/[jobId]/complete-upload', () => {
       ['ETag が数値', () => createRequest({ ...validBody, parts: [{ PartNumber: 1, ETag: 1 }] })],
       ['emotionFilter が数値', () => createRequest({ ...validBody, emotionFilter: 1 })],
       ['emotionFilter が null', () => createRequest({ ...validBody, emotionFilter: null })],
+      [
+        'emotionScoringMethod が null',
+        () => createRequest({ ...validBody, emotionScoringMethod: null }),
+      ],
     ])('異常系: %s の場合は 400 を返し、下流を呼ばない', async (_label, buildRequest) => {
       const response = await POST(buildRequest(), {
         params: Promise.resolve({ jobId: 'job-1' }),

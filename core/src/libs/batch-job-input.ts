@@ -1,6 +1,9 @@
 import type { EmotionFilter } from './highlight-extractor.service.js';
 import type { QuickClipBatchCommand } from './quick-clip-batch-runner.js';
 
+/** 感情分析の方式。`responses` は Responses API、`decisions` は Decisions API。 */
+export type EmotionScoringMethod = 'responses' | 'decisions';
+
 /**
  * web が起動のたびに Batch ジョブへ渡す入力。
  *
@@ -12,6 +15,8 @@ export type QuickClipBatchJobInput = {
   /** ジョブID（英数字・アンダースコア・ハイフンのみ許可）。 */
   jobId: string;
   emotionFilter: EmotionFilter;
+  /** 感情分析の方式。 */
+  emotionScoringMethod: EmotionScoringMethod;
   /** AI 解析 (文字起こし + 感情分析) を行うか。 */
   aiAnalysis: boolean;
 };
@@ -21,6 +26,7 @@ export const BATCH_JOB_ENV_NAMES = {
   COMMAND: 'BATCH_COMMAND',
   JOB_ID: 'JOB_ID',
   EMOTION_FILTER: 'EMOTION_FILTER',
+  EMOTION_SCORING_METHOD: 'EMOTION_SCORING_METHOD',
   AI_ANALYSIS: 'AI_ANALYSIS',
 } as const;
 
@@ -36,6 +42,12 @@ export const EMOTION_FILTERS: readonly EmotionFilter[] = [
 /** 感情フィルターが未指定のときの値。 */
 export const DEFAULT_EMOTION_FILTER: EmotionFilter = 'any';
 
+/** 感情分析の方式として受け付ける値。 */
+export const EMOTION_SCORING_METHODS: readonly EmotionScoringMethod[] = ['responses', 'decisions'];
+
+/** 感情分析の方式が未指定のときの値。 */
+export const DEFAULT_EMOTION_SCORING_METHOD: EmotionScoringMethod = 'responses';
+
 const BATCH_COMMANDS: readonly QuickClipBatchCommand[] = ['extract'];
 
 // 英数字・アンダースコア・ハイフンのみ許可し、S3キー/パス生成で安全に扱える形式に制限する。
@@ -45,6 +57,7 @@ const ERROR_MESSAGES = {
   MISSING_ENV: '必要な環境変数が設定されていません',
   INVALID_JOB_ID: 'ジョブIDが不正です',
   INVALID_EMOTION_FILTER: 'EMOTION_FILTER の値が不正です',
+  INVALID_EMOTION_SCORING_METHOD: 'EMOTION_SCORING_METHOD の値が不正です',
   INVALID_AI_ANALYSIS: 'AI_ANALYSIS の値が不正です',
 } as const;
 
@@ -59,6 +72,7 @@ export const toBatchJobEnvironment = (
   { name: BATCH_JOB_ENV_NAMES.COMMAND, value: input.command },
   { name: BATCH_JOB_ENV_NAMES.JOB_ID, value: input.jobId },
   { name: BATCH_JOB_ENV_NAMES.EMOTION_FILTER, value: input.emotionFilter },
+  { name: BATCH_JOB_ENV_NAMES.EMOTION_SCORING_METHOD, value: input.emotionScoringMethod },
   { name: BATCH_JOB_ENV_NAMES.AI_ANALYSIS, value: String(input.aiAnalysis) },
 ];
 
@@ -70,10 +84,14 @@ const isBatchCommand = (value: string): value is QuickClipBatchCommand =>
 const isEmotionFilter = (value: string): value is EmotionFilter =>
   (EMOTION_FILTERS as readonly string[]).includes(value);
 
+const isEmotionScoringMethod = (value: string): value is EmotionScoringMethod =>
+  (EMOTION_SCORING_METHODS as readonly string[]).includes(value);
+
 /**
  * 環境変数から起動ごとの入力を読み取り、値を検証する。
  *
  * EMOTION_FILTER は未設定・空白のみのとき {@link DEFAULT_EMOTION_FILTER} にする。
+ * EMOTION_SCORING_METHOD は未設定・空白のみのとき {@link DEFAULT_EMOTION_SCORING_METHOD} にする。
  * AI_ANALYSIS は未設定・空白のみのとき true にする。この変数を渡さない版の web が投入したジョブでも、
  * 従来どおり AI 解析を行うため。
  * ジョブ定義由来の値（テーブル名など）は読まない。
@@ -113,12 +131,22 @@ export const readBatchJobInput = (
   const aiAnalysis = rawAiAnalysis !== 'false';
 
   const rawEmotionFilter = normalize(env[BATCH_JOB_ENV_NAMES.EMOTION_FILTER]);
-  if (rawEmotionFilter.length === 0) {
-    return { command, jobId, emotionFilter: DEFAULT_EMOTION_FILTER, aiAnalysis };
-  }
-  if (!isEmotionFilter(rawEmotionFilter)) {
-    throw new Error(ERROR_MESSAGES.INVALID_EMOTION_FILTER);
+  let emotionFilter: EmotionFilter = DEFAULT_EMOTION_FILTER;
+  if (rawEmotionFilter.length > 0) {
+    if (!isEmotionFilter(rawEmotionFilter)) {
+      throw new Error(ERROR_MESSAGES.INVALID_EMOTION_FILTER);
+    }
+    emotionFilter = rawEmotionFilter;
   }
 
-  return { command, jobId, emotionFilter: rawEmotionFilter, aiAnalysis };
+  const rawMethod = normalize(env[BATCH_JOB_ENV_NAMES.EMOTION_SCORING_METHOD]);
+  let emotionScoringMethod: EmotionScoringMethod = DEFAULT_EMOTION_SCORING_METHOD;
+  if (rawMethod.length > 0) {
+    if (!isEmotionScoringMethod(rawMethod)) {
+      throw new Error(ERROR_MESSAGES.INVALID_EMOTION_SCORING_METHOD);
+    }
+    emotionScoringMethod = rawMethod;
+  }
+
+  return { command, jobId, emotionFilter, emotionScoringMethod, aiAnalysis };
 };

@@ -133,8 +133,16 @@ jest.mock('../../../src/libs/emotion-highlight.service.js', () => ({
   })),
 }));
 
+jest.mock('../../../src/libs/decisions-emotion-highlight.service.js', () => ({
+  DecisionsEmotionHighlightService: jest.fn().mockImplementation(() => ({
+    getScores: mockGetScores,
+  })),
+}));
+
 import { createErrorEventWriter, resetErrorEventWriter } from '@nagiyu/aws';
 import type { InMemoryErrorEventWriter } from '@nagiyu/aws';
+import { EmotionHighlightService } from '../../../src/libs/emotion-highlight.service.js';
+import { DecisionsEmotionHighlightService } from '../../../src/libs/decisions-emotion-highlight.service.js';
 import {
   runQuickClipBatch,
   type QuickClipBatchRunInput,
@@ -575,6 +583,30 @@ describe('runQuickClipBatch', () => {
         }),
       ])
     );
+  });
+
+  it('emotionScoringMethod が未指定なら Responses 方式、decisions なら Decisions 方式で感情分析する', async () => {
+    mockS3Send.mockResolvedValue({ Body: { pipe: jest.fn() } });
+    mockTranscribe.mockResolvedValue([{ start: 1.0, end: 3.0, text: 'やばい！' }]);
+    mockGetScores.mockResolvedValue([]);
+    const responsesMock = EmotionHighlightService as unknown as jest.Mock;
+    const decisionsMock = DecisionsEmotionHighlightService as unknown as jest.Mock;
+
+    responsesMock.mockClear();
+    decisionsMock.mockClear();
+    await runQuickClipBatch({ ...input, openAiApiKey: 'sk-test-key' });
+    expect(responsesMock).toHaveBeenCalledTimes(1);
+    expect(decisionsMock).not.toHaveBeenCalled();
+
+    responsesMock.mockClear();
+    decisionsMock.mockClear();
+    await runQuickClipBatch({
+      ...input,
+      openAiApiKey: 'sk-test-key',
+      emotionScoringMethod: 'decisions',
+    });
+    expect(decisionsMock).toHaveBeenCalledTimes(1);
+    expect(responsesMock).not.toHaveBeenCalled();
   });
 
   it('openAiApiKey が指定されても transcribe が空配列を返した場合、getScores は呼ばれない', async () => {

@@ -1,12 +1,12 @@
 import { createJobRepository } from '@nagiyu/quick-clip-core';
 import { COMMON_ERROR_MESSAGES } from '@nagiyu/common';
 import { readJsonObjectBody } from '@nagiyu/nextjs';
-import type { EmotionFilter } from '@nagiyu/quick-clip-core';
+import type { EmotionFilter, EmotionScoringMethod } from '@nagiyu/quick-clip-core';
 import { CompleteMultipartUploadCommand } from '@aws-sdk/client-s3';
 import { NextResponse } from 'next/server';
 import { getBucketName, getS3Client } from '@/lib/server/aws';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
-import { VALID_EMOTION_FILTERS } from '@/lib/server/emotion-filter';
+import { VALID_EMOTION_FILTERS, VALID_EMOTION_SCORING_METHODS } from '@/lib/server/emotion-filter';
 import { JobDomainService } from '@/lib/server/domain-services';
 import { releaseUsageForJob } from '@/lib/server/usage-flow';
 import { submitExtractJob } from '@/lib/server/submit-extract-job';
@@ -33,6 +33,7 @@ type CompleteUploadRequest = {
   uploadId: string;
   parts: CompletedPart[];
   emotionFilter?: EmotionFilter;
+  emotionScoringMethod?: EmotionScoringMethod;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -56,6 +57,13 @@ const isCompleteUploadRequest = (body: Record<string, unknown>): body is Complet
   if (
     body.emotionFilter !== undefined &&
     (typeof body.emotionFilter !== 'string' || !VALID_EMOTION_FILTERS.has(body.emotionFilter))
+  ) {
+    return false;
+  }
+  if (
+    body.emotionScoringMethod !== undefined &&
+    (typeof body.emotionScoringMethod !== 'string' ||
+      !VALID_EMOTION_SCORING_METHODS.has(body.emotionScoringMethod))
   ) {
     return false;
   }
@@ -120,6 +128,7 @@ export const POST = withApiErrorReporting(
         fileSize: job.fileSize,
         durationSec: job.durationSec,
         emotionFilter: body.emotionFilter,
+        emotionScoringMethod: body.emotionScoringMethod,
         aiAnalysis: job.aiAnalysis,
       });
 

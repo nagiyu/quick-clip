@@ -369,8 +369,66 @@ describe('POST /api/jobs', () => {
       'BATCH_COMMAND',
       'JOB_ID',
       'EMOTION_FILTER',
+      'EMOTION_SCORING_METHOD',
       'AI_ANALYSIS',
     ]);
+  });
+
+  it('正常系: emotionScoringMethod未指定時はBatch envにEMOTION_SCORING_METHOD=responsesが設定される', async () => {
+    await POST(createRequest({ fileName: 'movie.mp4', fileSize: 1024, contentType: 'video/mp4' }));
+
+    expect(batchSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          containerOverrides: expect.objectContaining({
+            environment: expect.arrayContaining([
+              { name: 'EMOTION_SCORING_METHOD', value: 'responses' },
+            ]),
+          }),
+        }),
+      })
+    );
+  });
+
+  it('正常系: emotionScoringMethod指定時はBatch envに反映される', async () => {
+    await POST(
+      createRequest({
+        fileName: 'movie.mp4',
+        fileSize: 1024,
+        contentType: 'video/mp4',
+        emotionScoringMethod: 'decisions',
+      })
+    );
+
+    expect(batchSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          containerOverrides: expect.objectContaining({
+            environment: expect.arrayContaining([
+              { name: 'EMOTION_SCORING_METHOD', value: 'decisions' },
+            ]),
+          }),
+        }),
+      })
+    );
+  });
+
+  it('異常系: 不正なemotionScoringMethodは400を返し、下流を呼ばない', async () => {
+    const response = await POST(
+      createRequest({
+        fileName: 'movie.mp4',
+        fileSize: 1024,
+        contentType: 'video/mp4',
+        emotionScoringMethod: 'invalid',
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: 'INVALID_REQUEST',
+      message: 'リクエストが不正です',
+    });
+    expect(batchSend).not.toHaveBeenCalled();
   });
 
   it('異常系: 不正なemotionFilterは400を返す', async () => {
@@ -504,6 +562,10 @@ describe('POST /api/jobs', () => {
       ['contentType が数値', () => createRequest({ ...validBody, contentType: 1 })],
       ['contentType が null', () => createRequest({ ...validBody, contentType: null })],
       ['emotionFilter が数値', () => createRequest({ ...validBody, emotionFilter: 1 })],
+      [
+        'emotionScoringMethod が数値',
+        () => createRequest({ ...validBody, emotionScoringMethod: 1 }),
+      ],
       ['durationSec が null', () => createRequest({ ...validBody, durationSec: null })],
     ])('異常系: %s の場合は 400 を返し、下流を呼ばない', async (_label, buildRequest) => {
       const response = await POST(buildRequest());

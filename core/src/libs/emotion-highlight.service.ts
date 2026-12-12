@@ -10,12 +10,22 @@ import {
 } from '@nagiyu/common';
 import type OpenAI from 'openai';
 import type { ReasoningEffort } from 'openai/resources/shared';
-import type {
-  EmotionFilter,
-  EmotionHighlightScore,
-  EmotionLabel,
-} from './highlight-extractor.service.js';
+import type { EmotionFilter, EmotionHighlightScore } from './highlight-extractor.service.js';
 import type { TranscriptSegment } from './transcription.service.js';
+import {
+  EMOTION_DESCRIPTIONS,
+  EMOTION_SCORING_CONCURRENCY,
+  LLM_USAGE_PURPOSE,
+  LLM_USAGE_SERVICE,
+  MAX_RETRIES,
+  REQUEST_TIMEOUT_MS,
+  SEGMENTS_PER_CHUNK,
+  TIMEOUT_ERROR_MESSAGE,
+  chunkArray,
+  logScoringSummary,
+  toDominantEmotion,
+  toScore,
+} from './emotion-scoring-shared.js';
 
 const OPENAI_MODEL = 'gpt-5.6-luna';
 /**
@@ -35,15 +45,9 @@ const OPENAI_MODEL = 'gpt-5.6-luna';
  * @see Issue #3780 "reasoning.effort の用途別チューニング"（Step 2: 実測にもとづく effort 設定）
  */
 const OPENAI_REASONING_EFFORT = 'none' satisfies ReasoningEffort;
-const MAX_RETRIES = 3;
-const REQUEST_TIMEOUT_MS = 600_000;
-const SEGMENTS_PER_CHUNK = 50;
-const EMOTION_SCORING_CONCURRENCY = 3;
-const LLM_USAGE_SERVICE = 'quick-clip';
-const LLM_USAGE_PURPOSE = 'emotion-scoring';
 
 const ERROR_MESSAGES = {
-  TIMEOUT: 'OpenAI APIの呼び出しがタイムアウトしました',
+  TIMEOUT: TIMEOUT_ERROR_MESSAGE,
 } as const;
 
 const emotionScoresSchema = z.object({
@@ -58,53 +62,17 @@ const emotionScoresSchema = z.object({
   ),
 });
 
-function chunkArray<T>(array: T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < array.length; i += size) {
-    chunks.push(array.slice(i, i + size));
-  }
-  return chunks;
-}
-
 function createPrompt(segments: TranscriptSegment[]): string {
   const segmentText = segments.map((s) => `[${s.start.toFixed(1)}] ${s.text.trim()}`).join('\n');
 
   return [
     'あなたは動画コンテンツの感情分析の専門家です。以下はゲーム実況の文字起こしです。',
     '各セグメントについて、以下の感情カテゴリを 0.0〜1.0 で評価してください:',
-    '- laugh: 笑い・面白さ（「草」「ｗｗｗ」「笑」「ウケる」「面白い」なども含む）',
-    '- excite: 興奮・盛り上がり（「やばい」「すごい」「マジ」「えぐい」なども含む）',
-    '- touch: 感動・エモさ',
-    '- tension: 緊張・ドキドキ',
+    ...EMOTION_DESCRIPTIONS.map(([emotion, description]) => `- ${emotion}: ${description}`),
     '',
     '文字起こし:',
     segmentText,
   ].join('\n');
-}
-
-function toScore(
-  item: { laugh: number; excite: number; touch: number; tension: number },
-  filter: EmotionFilter
-): number {
-  if (filter === 'any') {
-    return Math.max(item.laugh, item.excite, item.touch, item.tension);
-  }
-  return item[filter];
-}
-
-function toDominantEmotion(item: {
-  laugh: number;
-  excite: number;
-  touch: number;
-  tension: number;
-}): EmotionLabel {
-  const entries: [EmotionLabel, number][] = [
-    ['laugh', item.laugh],
-    ['excite', item.excite],
-    ['touch', item.touch],
-    ['tension', item.tension],
-  ];
-  return entries.reduce((best, current) => (current[1] > best[1] ? current : best))[0];
 }
 
 export class EmotionHighlightService {
@@ -119,6 +87,7 @@ export class EmotionHighlightService {
     filter: EmotionFilter,
     onProgress?: (completed: number, total: number) => Promise<void>
   ): Promise<EmotionHighlightScore[]> {
+    const startedAt = Date.now();
     const chunks = chunkArray(segments, SEGMENTS_PER_CHUNK);
     console.info(
       `[EmotionHighlightService] getScores 開始: segments=${segments.length} chunks=${chunks.length}`
@@ -206,10 +175,22 @@ export class EmotionHighlightService {
       allItems.push(...(response.output_parsed?.items ?? []));
     }
 
-    return allItems.map((item) => ({
+    const results = allItems.map((item) => ({
       second: item.second,
       score: toScore(item, filter),
       dominantEmotion: toDominantEmotion(item),
     }));
+
+    // second はモデルが書き写すため、入力の行の start に当たらないものは取りこぼしとして数える
+    const returnedSeconds = new Set(allItems.map((item) => item.second.toFixed(1)));
+    logScoringSummary({
+      logPrefix: '[EmotionHighlightService]',
+      method: 'responses',
+      startedAt,
+      segmentCount: segments.length,
+      results,
+      missingSegmentCount: segments.filter((s) => !returnedSeconds.has(s.start.toFixed(1))).length,
+    });
+    return results;
   }
 }

@@ -407,4 +407,29 @@ describe('EmotionHighlightService', () => {
 
     expect(onProgress).not.toHaveBeenCalled();
   });
+
+  it('比較ログに方式・件数・取りこぼした行・同点の割合を出す', async () => {
+    const infoSpy = jest.spyOn(console, 'info').mockImplementation(() => undefined);
+    // 2 行目の second が入力の start (5.3) に当たらず、1 行目と強さが同点になる
+    mockParse.mockResolvedValue({
+      output_parsed: {
+        items: [
+          { second: 0.0, laugh: 0.5, excite: 0, touch: 0, tension: 0 },
+          { second: 5.0, laugh: 0.5, excite: 0, touch: 0, tension: 0 },
+        ],
+      },
+    });
+
+    const service = new EmotionHighlightService(mockClient);
+    const promise = service.getScores(testSegments, 'any');
+    await jest.runAllTimersAsync();
+    await promise;
+
+    const summary = infoSpy.mock.calls.map((c) => String(c[0])).find((m) => m.includes('比較ログ'));
+    expect(summary).toContain('method=responses');
+    expect(summary).toContain('segments=2 results=2 missingSegments=1');
+    expect(summary).toContain('tieRatio=0.500');
+
+    infoSpy.mockRestore();
+  });
 });

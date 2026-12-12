@@ -26,8 +26,31 @@ describe('validateEnvironment', () => {
       awsRegion: 'ap-northeast-1',
       openAiApiKey: undefined,
       emotionFilter: 'any',
+      emotionScoringMethod: 'responses',
       aiAnalysis: true,
     });
+  });
+
+  it('EMOTION_SCORING_METHOD = decisions を読み取る', () => {
+    process.env.BATCH_COMMAND = 'extract';
+    process.env.JOB_ID = 'job-1';
+    process.env.DYNAMODB_TABLE_NAME = 'table';
+    process.env.S3_BUCKET = 'bucket';
+    process.env.AWS_REGION = 'ap-northeast-1';
+    process.env.EMOTION_SCORING_METHOD = 'decisions';
+
+    expect(validateEnvironment().emotionScoringMethod).toBe('decisions');
+  });
+
+  it('不正な EMOTION_SCORING_METHOD でエラーになる', () => {
+    process.env.BATCH_COMMAND = 'extract';
+    process.env.JOB_ID = 'job-1';
+    process.env.DYNAMODB_TABLE_NAME = 'table';
+    process.env.S3_BUCKET = 'bucket';
+    process.env.AWS_REGION = 'ap-northeast-1';
+    process.env.EMOTION_SCORING_METHOD = 'invalid';
+
+    expect(() => validateEnvironment()).toThrow('EMOTION_SCORING_METHOD の値が不正です');
   });
 
   it('AI_ANALYSIS = false を AI 解析なしとして読み取る', () => {
