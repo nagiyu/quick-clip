@@ -324,8 +324,8 @@ test.describe('QuickClip 見どころ確認画面', () => {
 
     await page.goto(`/jobs/${jobId}/highlights`);
 
-    // モバイル幅では左の詳細パネルの幅が 0 になり、文字が visible と判定されない。
-    // 出す・出さないは DOM にあるかで確かめる
+    // この画面の対象は PC だけで、モバイル幅では左の詳細パネルの幅が 0 になり、文字が visible と判定されない。
+    // E2E はモバイルのデバイスでも流れるため、出す・出さないは DOM にあるかで確かめる
     // 選ぶ前は文字起こしを出さない
     await expect(page.getByText('クリップを選択してください')).toHaveCount(1);
     await expect(page.getByText('文字起こし:')).toHaveCount(0);
