@@ -1,7 +1,8 @@
 name: docs-sources
 
 # docs の配置 (docs/layout.json) と相対リンクを確かめ、frontmatter の sources に挙げたコードが変わったのに、文書が見直されていないと落とす。
-# 出典で落ちたら、文書の本文が今のコードと合っているかを見直したうえで、コメントに出る今のハッシュを sources_hash に書く
+# sources_hash は、文書の本文が今のコードと合っているかを確かめ、push の前に手元で計算して書く (計算の仕方は nagiyu-workflows の README の「sources_hash の更新」)。
+# 出典で落ちたときにコメントに出る今のハッシュは、手元の計算との確かめに使う
 on:
   pull_request:
     branches: ['integration/**', develop, master]
