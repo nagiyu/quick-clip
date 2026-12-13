@@ -14,7 +14,7 @@ sources:
   - core/src/libs/batch-job-input.ts
   - core/src/libs/job-definition-selector.ts
   - core/src/libs/usage.service.ts
-sources_hash: 00c1ac9cfc639907403a0eeec814c0af3c5d802223579902d9f94f66e5e96518
+sources_hash: 3db4c22e482b6e0513d826e4ee4619f669f9ca463a5fa00787226ce5e1d3bf52
 ---
 
 # ジョブ API
@@ -42,6 +42,7 @@ sources_hash: 00c1ac9cfc639907403a0eeec814c0af3c5d802223579902d9f94f66e5e96518
 | `durationSec` | 任意。数値。0 より大きく 86,400 (24 時間) 以下 |
 | `aiAnalysis` | 任意。真偽値。[AI 解析](../term/ai-analysis.md)の希望。なければ、あり、残りがなければなし |
 | `emotionFilter` | 任意。`any`、`laugh`、`excite`、`touch`、`tension`。なければ `any`。画面は送らない |
+| `emotionScoringMethod` | 任意。`responses`、`decisions`。なければ `responses`。画面は送らない。[感情分析](../term/ai-analysis.md)の方式 |
 
 - 出力は 201。動画の大きさで形が変わる。入力の S3 キーは `uploads/{jobId}/input.mp4`、`Content-Type` は `video/mp4`
 
@@ -50,13 +51,13 @@ sources_hash: 00c1ac9cfc639907403a0eeec814c0af3c5d802223579902d9f94f66e5e96518
 | 104,857,600 バイト (100 MiB) 未満 | `{ jobId, uploadUrl, expiresIn: 3600 }`。1 本の `PUT` 用の署名付き URL | 作成と同時に投入する。アップロードの完了は待たない |
 | 100 MiB 以上 | `{ jobId, multipart: { uploadId, uploadUrls, chunkSize }, expiresIn: 86400 }`。`chunkSize` は 52,428,800 (50 MiB)。`uploadUrls` は、大きさを `chunkSize` で割って切り上げた数 | しない。完了 (`complete-upload`) のときに投入する |
 
-- 投入するジョブ定義は、ファイルサイズと `durationSec` から選ぶ ([ジョブ定義のサイズ](../term/job-definition-size.md))。ジョブ名は `quick-clip-extract-{jobId}`。起動ごとに渡す環境変数は `BATCH_COMMAND` (`extract`)、`JOB_ID`、`EMOTION_FILTER`、`AI_ANALYSIS`
+- 投入するジョブ定義は、ファイルサイズと `durationSec` から選ぶ ([ジョブ定義のサイズ](../term/job-definition-size.md))。ジョブ名は `quick-clip-extract-{jobId}`。起動ごとに渡す環境変数は `BATCH_COMMAND` (`extract`)、`JOB_ID`、`EMOTION_FILTER`、`EMOTION_SCORING_METHOD`、`AI_ANALYSIS`
 - ジョブには、数えた利用回数の記録、`aiAnalysis`、段の長さの上限 (`maxDurationSec`) を保存する。有効期限は作成の 24 時間後
 
 完了 (`POST /api/jobs/{jobId}/complete-upload`)。
 
-- 本文は `{ uploadId, parts, emotionFilter? }`。`uploadId` は空でない文字列、`parts` は空でない配列で、各要素が `{ PartNumber, ETag }` (`PartNumber` は 1 以上の整数、`ETag` は空でない文字列)
-- S3 の分割アップロードを完了し、ジョブに保存した大きさ、長さ、`aiAnalysis` で Batch に投入する。出力は 200 で `{}`。`emotionFilter` は、ジョブには保存せず、この呼び出しで受けたものを使う
+- 本文は `{ uploadId, parts, emotionFilter?, emotionScoringMethod? }`。`uploadId` は空でない文字列、`parts` は空でない配列で、各要素が `{ PartNumber, ETag }` (`PartNumber` は 1 以上の整数、`ETag` は空でない文字列)
+- S3 の分割アップロードを完了し、ジョブに保存した大きさ、長さ、`aiAnalysis` で Batch に投入する。出力は 200 で `{}`。`emotionFilter` と `emotionScoringMethod` は、ジョブには保存せず、この呼び出しで受けたものを使う
 
 中断 (`POST /api/jobs/{jobId}/abort-upload`)。
 
@@ -96,7 +97,7 @@ flowchart TD
 
 | 条件 | 状態 | `error` | `message` |
 |---|---|---|---|
-| 作成: 本文が JSON のオブジェクトでない、または項目の型が違う (`emotionFilter` が許可外を含む) | 400 | `INVALID_REQUEST` | リクエストが不正です |
+| 作成: 本文が JSON のオブジェクトでない、または項目の型が違う (`emotionFilter`・`emotionScoringMethod` が許可外を含む) | 400 | `INVALID_REQUEST` | リクエストが不正です |
 | 作成: 拡張子か `contentType` が MP4 でない | 400 | `INVALID_FILE_TYPE` | MP4 形式の動画ファイルのみアップロードできます |
 | 作成: `fileSize` が 0 以下か 20 GiB を超える | 400 | `INVALID_FILE_SIZE` | ファイルサイズが不正です |
 | 作成: `durationSec` が範囲外 | 400 | `INVALID_DURATION` | 動画の再生時間が不正です |

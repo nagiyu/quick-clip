@@ -5,7 +5,7 @@ import { requireEnv } from '@nagiyu/common';
 /**
  * 環境変数を読み取り、batch 実行の入力にする。
  *
- * 起動ごとの値 (コマンド・ジョブID・感情フィルター) は web が渡し、読み取りと検証は core が持つ。
+ * 起動ごとの値 (コマンド・ジョブID・感情フィルター・感情分析の方式) は web が渡し、読み取りと検証は core が持つ。
  * テーブル名・バケット名・リージョンはジョブ定義が与える。
  */
 export const validateEnvironment = (): QuickClipBatchRunInput => {
@@ -18,7 +18,9 @@ export const validateEnvironment = (): QuickClipBatchRunInput => {
     'AWS_REGION',
   ]);
 
-  const { command, jobId, emotionFilter, aiAnalysis } = readBatchJobInput(process.env);
+  const { command, jobId, emotionFilter, emotionScoringMethod, aiAnalysis } = readBatchJobInput(
+    process.env
+  );
   const openAiApiKey = process.env.OPENAI_API_KEY?.trim() || undefined;
 
   return {
@@ -29,6 +31,7 @@ export const validateEnvironment = (): QuickClipBatchRunInput => {
     awsRegion: env.AWS_REGION,
     openAiApiKey,
     emotionFilter,
+    emotionScoringMethod,
     aiAnalysis,
   };
 };

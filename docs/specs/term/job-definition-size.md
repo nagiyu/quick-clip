@@ -2,7 +2,7 @@
 sources:
   - core/src/libs/job-definition-selector.ts
   - web/src/lib/server/submit-extract-job.ts
-sources_hash: cda00aa14fc0534e310195e8b9119a6be65ed44eeae59fabfb882d7a7950ee0c
+sources_hash: f567b56c8c1f55fce88047c55756b4ad68512d184faa224579cc715b6c655324
 ---
 
 # Batch ジョブ定義のサイズ

@@ -25,6 +25,7 @@ describe('submitExtractJob', () => {
       jobId: 'job-1',
       fileSize: 1024,
       emotionFilter: 'laugh',
+      emotionScoringMethod: 'decisions',
     });
 
     expect(batchJobId).toBe('batch-job-1');
@@ -38,6 +39,7 @@ describe('submitExtractJob', () => {
           { name: 'BATCH_COMMAND', value: 'extract' },
           { name: 'JOB_ID', value: 'job-1' },
           { name: 'EMOTION_FILTER', value: 'laugh' },
+          { name: 'EMOTION_SCORING_METHOD', value: 'decisions' },
           { name: 'AI_ANALYSIS', value: 'true' },
         ],
       },
@@ -50,6 +52,15 @@ describe('submitExtractJob', () => {
     expect(send.mock.calls[0][0].input.containerOverrides.environment).toContainEqual({
       name: 'EMOTION_FILTER',
       value: 'any',
+    });
+  });
+
+  it('emotionScoringMethod 未指定時は responses を渡す', async () => {
+    await submitExtractJob({ jobId: 'job-1', fileSize: 1024 });
+
+    expect(send.mock.calls[0][0].input.containerOverrides.environment).toContainEqual({
+      name: 'EMOTION_SCORING_METHOD',
+      value: 'responses',
     });
   });
 
