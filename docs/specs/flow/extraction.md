@@ -11,7 +11,7 @@ sources:
   - core/src/libs/job.service.ts
   - infra/lib/storage-stack.ts
   - infra/lib/dynamodb-stack.ts
-sources_hash: f4235339ef10d4c58afba0fdeef5e548662493e34b0942eaeb27f73102fc193b
+sources_hash: 8c9b169247c2d52de034d225654d8a5fefc0ee961619d78a0dccb175dc21993f
 ---
 
 # 見どころを受け取るまでの経路

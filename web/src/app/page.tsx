@@ -521,11 +521,7 @@ export default function Home() {
               !file || isFileInvalid || durationCheck?.exceeded === true || isUsageExhausted
             }
           >
-            {!isSubmitting
-              ? 'アップロードして処理開始'
-              : (uploadProgress ?? 0) < 100
-                ? `アップロード中... ${uploadProgress ?? 0}%`
-                : '処理開始中...'}
+            アップロードして処理開始
           </Button>
         </form>
       </Paper>

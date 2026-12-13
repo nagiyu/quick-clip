@@ -8,7 +8,7 @@ sources:
   - web/src/components/upload/UsageOptions.tsx
   - web/src/components/upload/LimitGuidanceActions.tsx
   - web/src/components/AuthUrlProvider.tsx
-sources_hash: 9cbb7a64434c300e26e1ed589a6cf0dd4cdb6ef475c0b8e7afacaa799dac0b9b
+sources_hash: b65e0d7b7425ba1f20feb3335c23fe93fc6aa435e8ce08f124a4b8e9d3b99ac7
 ---
 
 # アップロード画面
@@ -96,7 +96,7 @@ AI 解析なしだけ 0 でスイッチがオンのときは、送れるので�
 | ③ 完了を伝える | 分割したときだけ。`POST /api/jobs/{jobId}/complete-upload` に、`uploadId` と各部分の ETag を送る。② (分割の `PUT`) が 1 つでも失敗したときは、送信中と送信待ちの残りの `PUT` を取り消し、`POST /api/jobs/{jobId}/abort-upload` に `uploadId` を送る。中断の失敗は、利用者には出さない |
 
 - 動画を送るときの `Content-Type` は、ファイルの種類にかかわらず `video/mp4`
-- 進捗は、バーと、「アップロード中... N%」の文で出す。100% になると、文は「処理開始中...」になる。ボタンの文字も、依頼の最中は同じ文になる
+- 進捗は、バーと、「アップロード中... N%」の文で出す。100% になると、文は「処理開始中...」になる。ボタンは、依頼の最中はスピナーだけになり、文字を出さない
 
 ## 画面の見た目
 
