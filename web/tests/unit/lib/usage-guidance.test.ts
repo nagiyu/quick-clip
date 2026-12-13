@@ -7,6 +7,7 @@ import {
   hasLimitGuidance,
   parseUsageSummary,
   readLimitErrorCode,
+  isLimitErrorCoveredByUsageNotice,
   isUsageExhaustedForSelection,
   resolveUsageNotice,
   resolveErrorGuidance,
@@ -207,6 +208,42 @@ describe('resolveUsageNotice', () => {
   it('AI なしだけ 0 でもスイッチ on なら案内しない', () => {
     expect(resolveUsageNotice(usage({ remaining: { ai: 1, noAi: 0 } }), true)).toBeNull();
   });
+});
+
+describe('isLimitErrorCoveredByUsageNotice', () => {
+  const aiExhausted = usage({ remaining: { ai: 0, noAi: 10 } });
+  const noAiExhausted = usage({ remaining: { ai: 1, noAi: 0 } });
+
+  it('AI_LIMIT_EXCEEDED で、AI ありの残りが 0 の案内が出るなら true', () => {
+    expect(isLimitErrorCoveredByUsageNotice('AI_LIMIT_EXCEEDED', aiExhausted, false)).toBe(true);
+  });
+
+  it('NO_AI_LIMIT_EXCEEDED で、スイッチがオフで AI なしの案内が出るなら true', () => {
+    expect(isLimitErrorCoveredByUsageNotice('NO_AI_LIMIT_EXCEEDED', noAiExhausted, false)).toBe(
+      true
+    );
+  });
+
+  it('NO_AI_LIMIT_EXCEEDED でも、スイッチがオンのままで案内が出ないなら false', () => {
+    expect(isLimitErrorCoveredByUsageNotice('NO_AI_LIMIT_EXCEEDED', noAiExhausted, true)).toBe(
+      false
+    );
+  });
+
+  it('残りが食い違い、案内が出ないなら false', () => {
+    expect(isLimitErrorCoveredByUsageNotice('AI_LIMIT_EXCEEDED', usage(), true)).toBe(false);
+  });
+
+  it('残りを読めていない (null) なら false', () => {
+    expect(isLimitErrorCoveredByUsageNotice('AI_LIMIT_EXCEEDED', null, false)).toBe(false);
+  });
+
+  it.each(['IP_LIMIT_EXCEEDED', 'DURATION_LIMIT_EXCEEDED', null] as const)(
+    '%s は案内が出ていても対象外で false',
+    (code) => {
+      expect(isLimitErrorCoveredByUsageNotice(code, aiExhausted, false)).toBe(false);
+    }
+  );
 });
 
 describe('resolveLimitGuidance', () => {
