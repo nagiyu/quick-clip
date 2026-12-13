@@ -158,14 +158,10 @@ export const PATCH = withApiErrorReporting(
         );
       }
 
-      const statusReset =
-        currentHighlight.status === 'accepted' || currentHighlight.status === 'rejected'
-          ? { status: 'unconfirmed' as const }
-          : {};
-
+      // 採否は作り直す前のクリップを見て付けたものなので、時刻を変えたら、本文の status によらず未確認にする
       const updates = {
         ...body,
-        ...statusReset,
+        status: 'unconfirmed' as const,
         clipStatus: 'GENERATING' as const,
         clipGeneratingStartedAt: Date.now(),
       };

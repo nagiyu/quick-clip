@@ -9,7 +9,7 @@ sources:
   - web/src/app/api/jobs/[jobId]/highlights/[highlightId]/route.ts
   - web/src/app/api/jobs/[jobId]/highlights/[highlightId]/regenerate/route.ts
   - web/src/app/api/jobs/[jobId]/highlights/recover/route.ts
-sources_hash: cbee1056b26b24eca46c7c5f2db12b9913fff5188b364fc4d234c29de76c39e0
+sources_hash: fb28247b829fe9068c8f55b00dfe48a821b883d96c1fabefba11346ff1cd4ea1
 ---
 
 # 見どころとクリップの状態
@@ -45,7 +45,7 @@ sources_hash: cbee1056b26b24eca46c7c5f2db12b9913fff5188b364fc4d234c29de76c39e0
 
 - 同じ見どころの作り直しは同時に 1 件まで。`GENERATING` の間は、時刻の変更とリトライを API が 409 で断り、画面も開始・終了の入力とリトライを止める。採否の変更は止めない
 - 作り直しの Lambda が強制終了すると `GENERATING` のまま残る。見どころ確認画面が一覧を取る前に復旧の API を呼び、`clipGeneratingStartedAt` から 360 秒 (Lambda のタイムアウト 300 秒に、余裕の 60 秒を足した値) を過ぎたものを、止まったとみなして `FAILED` にする。`clipGeneratingStartedAt` がないデータは、対象にしない
-- 開始か終了を変えると、採否が `accepted` か `rejected` なら `unconfirmed` に戻る
+- 開始か終了を変えると、採否は `unconfirmed` に戻る。同じ更新で採否を送っても使わない
 
 ## 理由
 
