@@ -302,8 +302,8 @@ describe('Home', () => {
     });
 
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
-    // ボタンラベルがアップロード中表示に変わり、disabled になっていることを確認
-    expect(screen.getByRole('button', { name: 'アップロード中... 0%' })).toBeDisabled();
+    expect(screen.getByText('アップロード中... 0%')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'アップロードして処理開始' })).toBeDisabled();
   });
 
   it('XHR progress イベントでプログレスバーが更新される', async () => {
@@ -332,8 +332,7 @@ describe('Home', () => {
     });
 
     await waitFor(() => {
-      // ボタンラベルが 50% 表示に更新されることを確認
-      expect(screen.getByRole('button', { name: 'アップロード中... 50%' })).toBeDisabled();
+      expect(screen.getByText('アップロード中... 50%')).toBeInTheDocument();
     });
   });
 
