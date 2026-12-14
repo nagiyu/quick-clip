@@ -7,7 +7,7 @@ sources:
   - web/src/app/api/jobs/[jobId]/highlights/[highlightId]/route.ts
   - web/src/app/api/jobs/[jobId]/highlights/[highlightId]/regenerate/route.ts
   - web/src/app/api/jobs/[jobId]/download/route.ts
-sources_hash: 06e378a2fddfd458f886b7735598e3b233b1dfbdbb7ed21b960ae0637010ff4e
+sources_hash: 8aad62d3706c1bfbd90a26ab4c62ff5f04b115a1b5e49417b78598323892903c
 ---
 
 # ワーカーの実行環境

@@ -5,7 +5,7 @@ sources:
   - web/src/lib/server/aws.ts
   - web/src/lib/api-error-reporting.ts
   - core/src/libs/highlight.service.ts
-sources_hash: 4383889c46879a908b44ae77c8d386f97d02dfb84ac7eec5474f814a1e720ada
+sources_hash: f283f8ebfea33ed498b328859f95dd97682d98e863cb12f4c3262ec93aace8e9
 ---
 
 # ダウンロード API
@@ -34,7 +34,7 @@ sources_hash: 4383889c46879a908b44ae77c8d386f97d02dfb84ac7eec5474f814a1e720ada
 
 - ジョブが期限を過ぎていれば、ZIP を探さず 404。TTL の削除は遅れ、期限後は S3 のファイルも消えているため、削除の前後で見え方を変えない
 - ZIP が S3 にあるかを調べる。ないときは 202 で `{ status: 'PROCESSING' }`
-- あるときは 200 で `{ jobId, fileName, downloadUrl }`。`fileName` は `{jobId}-clips.zip`、`downloadUrl` は ZIP への署名付き URL で、有効 300 秒
+- あるときは 200 で `{ jobId, fileName, downloadUrl }`。`fileName` は `{jobId}-clips.zip`、`downloadUrl` は ZIP への署名付き URL で、有効 300 秒。署名付き URL には保存名として `fileName` を指定し、S3 が応答に `Content-Disposition: attachment` を付けて、この名前で保存させる
 - どの ZIP かは区別しない。開始のときに古い ZIP を消すので、開始のあとに見つかる ZIP は、今回のものになる
 
 ## エラー
@@ -69,4 +69,5 @@ flowchart TD
 
 - 失敗したクリップが採用されているときは、ZIP を作り始める前に 409 で断る。ZIP の生成は、失敗したクリップの動画を読めないため
 - 開始のときに、前の ZIP を消す。取得は ZIP の有無だけを見るので、前の ZIP が残っていると、作り直しの途中で前の ZIP を返してしまうため
+- 保存名は、署名付き URL で S3 に指定させる。署名付き URL は S3 という別のオリジンなので、画面の `<a download>` の名前はブラウザに無視され、指定しなければキーの末尾 (`clips.zip`) で保存されるため
 - ZIP の生成の失敗は、この API に伝わらない。取得は `PROCESSING` を返し続け、画面が 300 秒で待つのをやめる
