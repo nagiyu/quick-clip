@@ -34,7 +34,7 @@ export type {
 } from './libs/highlight-extractor.service.js';
 export type { ClipSplitterService } from './libs/clip-splitter.service.js';
 export type { JobDefinitionSize } from './libs/job-definition-selector.js';
-export type { QuickClipBatchJobInput, EmotionScoringMethod } from './libs/batch-job-input.js';
+export type { QuickClipBatchJobInput } from './libs/batch-job-input.js';
 
 export { JobService } from './libs/job.service.js';
 export { HighlightService } from './libs/highlight.service.js';
@@ -48,9 +48,7 @@ export { selectJobDefinition } from './libs/job-definition-selector.js';
 export {
   BATCH_JOB_ENV_NAMES,
   DEFAULT_EMOTION_FILTER,
-  DEFAULT_EMOTION_SCORING_METHOD,
   EMOTION_FILTERS,
-  EMOTION_SCORING_METHODS,
   readBatchJobInput,
   toBatchJobEnvironment,
 } from './libs/batch-job-input.js';

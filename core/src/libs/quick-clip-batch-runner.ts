@@ -10,7 +10,6 @@ import { HighlightAggregationService } from './highlight-aggregation.service.js'
 import { JobService } from './job.service.js';
 import type { AnalysisProgress, BatchStage, Highlight, Job } from '../types.js';
 import type { EmotionFilter, EmotionHighlightScore } from './highlight-extractor.service.js';
-import type { EmotionScoringMethod } from './batch-job-input.js';
 import { FfmpegVideoAnalyzer } from './ffmpeg-video-analyzer.js';
 import { MotionHighlightService } from './motion-highlight.service.js';
 import { VolumeHighlightService } from './volume-highlight.service.js';
@@ -42,8 +41,6 @@ export type QuickClipBatchRunInput = {
   aiAnalysis?: boolean;
   /** 感情フィルター（未指定時は 'any'）。 */
   emotionFilter?: EmotionFilter;
-  /** 感情分析の方式（未指定時は 'responses'）。 */
-  emotionScoringMethod?: EmotionScoringMethod;
 };
 
 const ERROR_MESSAGES = {
@@ -233,6 +230,23 @@ type BuildHighlightsResult = {
   aiSucceeded: boolean;
 };
 
+/** 感情分析の方式を見比べるため、見どころを 1 行で出す。 */
+const logHighlightsForComparison = (
+  jobId: string,
+  method: 'responses' | 'decisions',
+  highlights: { startSec: number; endSec: number; source: string; dominantEmotion?: string }[]
+): void => {
+  const compact = highlights.map((h) => ({
+    startSec: h.startSec,
+    endSec: h.endSec,
+    source: h.source,
+    dominantEmotion: h.dominantEmotion,
+  }));
+  console.info(
+    `[buildHighlights] 見どころの比較: jobId=${jobId} method=${method} highlights=${JSON.stringify(compact)}`
+  );
+};
+
 const buildHighlights = async (
   jobId: string,
   localPath: string,
@@ -240,8 +254,7 @@ const buildHighlights = async (
   awsRegion: string,
   openAiApiKey?: string,
   emotionFilter?: EmotionFilter,
-  maxDurationSec?: number,
-  emotionScoringMethod?: EmotionScoringMethod
+  maxDurationSec?: number
 ): Promise<BuildHighlightsResult> => {
   const { size: videoFileSizeBytes } = await stat(localPath);
   console.info(`[buildHighlights] 開始: jobId=${jobId} videoFileSize=${videoFileSizeBytes}bytes`);
@@ -321,16 +334,28 @@ const buildHighlights = async (
   );
 
   let emotionScores: EmotionHighlightScore[] = [];
+  let shadowScores: EmotionHighlightScore[] = [];
   if (openAiApiKey && segments.length > 0) {
     progress.emotionScoring = { status: 'in_progress' };
     await updateAnalysisProgress(jobId, { ...progress }, tableName, awsRegion);
 
+    const openAiClient = createOpenAIClient(openAiApiKey);
+    // Decisions 方式は比べるための影で、見どころにも進捗にも使わない。
+    // 失敗は握って警告のログだけを残し、実際に使う方式の結果を待たせない
+    const shadowPromise: Promise<EmotionHighlightScore[]> = new DecisionsEmotionHighlightService(
+      openAiClient
+    )
+      .getScores(segments, emotionFilter ?? 'any')
+      .catch((error: unknown) => {
+        console.warn(
+          `[buildHighlights] Decisions 方式の感情分析に失敗しました: jobId=${jobId}`,
+          error
+        );
+        return [] as EmotionHighlightScore[];
+      });
+
     try {
-      const openAiClient = createOpenAIClient(openAiApiKey);
-      const emotionService =
-        emotionScoringMethod === 'decisions'
-          ? new DecisionsEmotionHighlightService(openAiClient)
-          : new EmotionHighlightService(openAiClient);
+      const emotionService = new EmotionHighlightService(openAiClient);
       console.info(`[buildHighlights] 感情分析開始: jobId=${jobId}`);
       emotionScores = await emotionService.getScores(
         segments,
@@ -358,6 +383,8 @@ const buildHighlights = async (
         context: { jobId, stage: 'emotionScoring' },
       });
     }
+
+    shadowScores = await shadowPromise;
   }
 
   const aggregationService = new HighlightAggregationService();
@@ -365,6 +392,14 @@ const buildHighlights = async (
     emotionScores.length > 0
       ? aggregationService.aggregate(motionScores, volumeScores, duration, emotionScores)
       : aggregationService.aggregate(motionScores, volumeScores, duration);
+  if (openAiApiKey && segments.length > 0) {
+    const shadowExtracted =
+      shadowScores.length > 0
+        ? aggregationService.aggregate(motionScores, volumeScores, duration, shadowScores)
+        : aggregationService.aggregate(motionScores, volumeScores, duration);
+    logHighlightsForComparison(jobId, 'responses', extracted);
+    logHighlightsForComparison(jobId, 'decisions', shadowExtracted);
+  }
   const sortedByStartSec = extracted.slice().sort((a, b) => a.startSec - b.startSec);
   const highlights = sortedByStartSec.map((item, index) => ({
     highlightId: randomUUID(),
@@ -487,8 +522,7 @@ const runExtract = async (env: QuickClipBatchRunInput): Promise<void> => {
     // 環境変数だけでなくジョブの記録も見るのは、AI_ANALYSIS を渡さない版の web が投入したジョブでも崩れないようにするため
     env.aiAnalysis === false || job.aiAnalysis === false ? undefined : env.openAiApiKey,
     env.emotionFilter,
-    job.maxDurationSec,
-    env.emotionScoringMethod
+    job.maxDurationSec
   );
 
   console.info(`[runExtract] clipping ステージ開始: jobId=${env.jobId}`);

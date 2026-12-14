@@ -1,9 +1,7 @@
 import {
   BATCH_JOB_ENV_NAMES,
   DEFAULT_EMOTION_FILTER,
-  DEFAULT_EMOTION_SCORING_METHOD,
   EMOTION_FILTERS,
-  EMOTION_SCORING_METHODS,
   readBatchJobInput,
   toBatchJobEnvironment,
 } from '../../../src/libs/batch-job-input.js';
@@ -14,7 +12,6 @@ describe('toBatchJobEnvironment', () => {
       command: 'extract',
       jobId: 'job-1',
       emotionFilter: 'laugh',
-      emotionScoringMethod: 'decisions',
       aiAnalysis: true,
     });
 
@@ -22,7 +19,6 @@ describe('toBatchJobEnvironment', () => {
       { name: 'BATCH_COMMAND', value: 'extract' },
       { name: 'JOB_ID', value: 'job-1' },
       { name: 'EMOTION_FILTER', value: 'laugh' },
-      { name: 'EMOTION_SCORING_METHOD', value: 'decisions' },
       { name: 'AI_ANALYSIS', value: 'true' },
     ]);
   });
@@ -32,7 +28,6 @@ describe('toBatchJobEnvironment', () => {
       command: 'extract',
       jobId: 'job-1',
       emotionFilter: 'any',
-      emotionScoringMethod: 'responses',
       aiAnalysis: true,
     }).map((entry) => entry.name);
 
@@ -46,7 +41,6 @@ describe('toBatchJobEnvironment', () => {
       command: 'extract',
       jobId: 'job_2-A',
       emotionFilter: 'tension',
-      emotionScoringMethod: 'decisions',
       aiAnalysis: false,
     } as const;
     const record = Object.fromEntries(
@@ -68,7 +62,6 @@ describe('readBatchJobInput', () => {
       command: 'extract',
       jobId: 'job-1',
       emotionFilter: DEFAULT_EMOTION_FILTER,
-      emotionScoringMethod: DEFAULT_EMOTION_SCORING_METHOD,
       aiAnalysis: true,
     });
   });
@@ -96,13 +89,7 @@ describe('readBatchJobInput', () => {
         JOB_ID: ' job-1 ',
         EMOTION_FILTER: ' laugh ',
       })
-    ).toEqual({
-      command: 'extract',
-      jobId: 'job-1',
-      emotionFilter: 'laugh',
-      emotionScoringMethod: 'responses',
-      aiAnalysis: true,
-    });
+    ).toEqual({ command: 'extract', jobId: 'job-1', emotionFilter: 'laugh', aiAnalysis: true });
   });
 
   it('EMOTION_FILTER が空白のみなら既定値になる', () => {
@@ -116,25 +103,6 @@ describe('readBatchJobInput', () => {
   it('不正な EMOTION_FILTER でエラーになる', () => {
     expect(() => readBatchJobInput({ ...validEnv, EMOTION_FILTER: 'invalid' })).toThrow(
       'EMOTION_FILTER の値が不正です'
-    );
-  });
-
-  it('EMOTION_SCORING_METHOD 未設定・空白のみなら既定値 (responses) になる', () => {
-    expect(readBatchJobInput(validEnv).emotionScoringMethod).toBe('responses');
-    expect(
-      readBatchJobInput({ ...validEnv, EMOTION_SCORING_METHOD: '   ' }).emotionScoringMethod
-    ).toBe('responses');
-  });
-
-  it.each(EMOTION_SCORING_METHODS)('EMOTION_SCORING_METHOD = %s を読み取れる', (method) => {
-    expect(
-      readBatchJobInput({ ...validEnv, EMOTION_SCORING_METHOD: ` ${method} ` }).emotionScoringMethod
-    ).toBe(method);
-  });
-
-  it('不正な EMOTION_SCORING_METHOD でエラーになる', () => {
-    expect(() => readBatchJobInput({ ...validEnv, EMOTION_SCORING_METHOD: 'invalid' })).toThrow(
-      'EMOTION_SCORING_METHOD の値が不正です'
     );
   });
 
