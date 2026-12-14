@@ -20,6 +20,7 @@ import {
   buildDurationExceededMessage,
   checkVideoDuration,
   hasAiRemaining,
+  isLimitErrorCoveredByUsageNotice,
   isUsageExhaustedForSelection,
   parseUsageSummary,
   readLimitErrorCode,
@@ -119,11 +120,11 @@ export default function Home() {
   // スイッチの既定値は初めて残りを読めたときだけ入れる。読み直しのたびに入れると、利用者が off にした選択が戻る
   const hasLoadedUsageRef = useRef(false);
 
-  const loadUsage = useCallback(async () => {
+  const loadUsage = useCallback(async (): Promise<UsageSummary | null> => {
     try {
       const response = await fetch('/api/usage');
       if (!response.ok) {
-        return;
+        return null;
       }
       const loaded = parseUsageSummary(await response.json());
       if (loaded) {
@@ -135,10 +136,12 @@ export default function Home() {
           hasLoadedUsageRef.current = true;
           setAiAnalysis(hasAiRemaining(loaded));
         }
+        return loaded;
       }
     } catch (error) {
       console.error(LOG_MESSAGES.USAGE_FETCH_FAILED, error);
     }
+    return null;
   }, []);
 
   useEffect(() => {
@@ -276,13 +279,20 @@ export default function Home() {
 
       if (!response.ok) {
         const failure = await readFailure(response);
+        if (failure.limitCode) {
+          // 残りの表示を、断られた時点の実際の値に合わせる。エラーが一瞬出て消えないよう、読み直しを待ってから出し方を決める
+          const reloaded = await loadUsage();
+          // 読み直し後のスイッチの値は loadUsage と同じ規則で求める
+          const aiAfterReload = reloaded ? aiAnalysis && hasAiRemaining(reloaded) : aiAnalysis;
+          if (isLimitErrorCoveredByUsageNotice(failure.limitCode, reloaded, aiAfterReload)) {
+            // 案内が同じ内容を今の残りから出すため、エラーの文は重ねない。描画で導出せず送信のときに 1 度だけ決める (後でスイッチを変えても古いエラーを復活させない)
+            resetSubmitting();
+            return;
+          }
+        }
         setErrorMessage(failure.message);
         setLimitCode(failure.limitCode);
         resetSubmitting();
-        if (failure.limitCode) {
-          // 残りの表示を、断られた時点の実際の値に合わせる
-          void loadUsage();
-        }
         return;
       }
 

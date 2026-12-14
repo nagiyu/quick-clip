@@ -159,6 +159,24 @@ export const resolveUsageNotice = (
 };
 
 /**
+ * 上限で断られたエラーの文を、利用回数の案内に任せてよいか。
+ * 案内は読み直した今の残りから作られ、「AI 解析ありなら使えます」など次の行動まで含むため、
+ * 同じ意味のエラー文を並べると 2 か所に重なる。案内が出ないとき (読み直しの失敗、残りの食い違い、
+ * AI なしで断られた後もスイッチがオンのまま等) は、利用者に理由が伝わらなくなるため false にしてエラーを出す。
+ * IP・長さの上限は案内の対象外なので常に false。
+ */
+export const isLimitErrorCoveredByUsageNotice = (
+  code: LimitErrorCode | null,
+  usage: UsageSummary | null,
+  aiAnalysis: boolean
+): boolean => {
+  if (code !== 'AI_LIMIT_EXCEEDED' && code !== 'NO_AI_LIMIT_EXCEEDED') {
+    return false;
+  }
+  return usage !== null && resolveUsageNotice(usage, aiAnalysis) !== null;
+};
+
+/**
  * 段の上に、さらに上限の広い段があるか。
  * 段の値の大小ではなく、一番上の段かどうかで決める (上限の値は変わる前提のため)。
  */
