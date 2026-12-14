@@ -1135,7 +1135,7 @@ describe('Home', () => {
       expect(screen.queryByRole('link', { name: 'ログインする' })).not.toBeInTheDocument();
     });
 
-    it('未ログインで上限が返ったら、ログインの案内も出す', async () => {
+    it('未ログインで上限が返り、読み直した残りで案内が出るなら、エラーの文は出さず案内にログインを添える', async () => {
       global.fetch = withUsage(
         jest.fn().mockResolvedValueOnce({
           ok: false,
@@ -1150,9 +1150,9 @@ describe('Home', () => {
       selectFile();
       fireEvent.click(submitButton());
 
-      await screen.findByText('上限です');
+      await screen.findByText(/ログインすると AI 解析を月 1 回お試しできます/);
+      expect(screen.queryByText('上限です')).not.toBeInTheDocument();
       expect(screen.getAllByRole('link', { name: 'ログインする' })).toHaveLength(1);
-      expect(screen.getAllByRole('link', { name: 'プランを見る' })).toHaveLength(1);
     });
 
     describe('案内のボタンは画面に 1 組だけ出す', () => {
@@ -1207,10 +1207,10 @@ describe('Home', () => {
         selectFile();
         fireEvent.click(submitButton());
 
-        await screen.findByText('上限です');
         await screen.findByText(/今月の利用回数を使い切りました/);
+        expect(screen.queryByText('上限です')).not.toBeInTheDocument();
         expect(countLinks('ログインする')).toBe(1);
-        expect(countLinks('プランを見る')).toBe(1);
+        expect(countLinks('プランを見る')).toBe(0);
       });
 
       it('free で AI_LIMIT_EXCEEDED で断られ、読み直した残りが ai=0 でも、プランを見るは 1 つ', async () => {
@@ -1225,10 +1225,88 @@ describe('Home', () => {
         selectFile();
         fireEvent.click(submitButton());
 
-        await screen.findByText('上限です');
         await screen.findByText(/今月の AI 解析の回数を使い切りました/);
+        expect(screen.queryByText('上限です')).not.toBeInTheDocument();
+        expect(screen.getAllByText(/今月の AI 解析の回数を使い切りました/)).toHaveLength(1);
         expect(countLinks('プランを見る')).toBe(1);
         expect(countLinks('ログインする')).toBe(0);
+      });
+
+      it('NO_AI_LIMIT_EXCEEDED で断られ、スイッチがオフのまま読み直した noAi=0 なら、案内だけを出す', async () => {
+        mockRejectedWithUsages(
+          'NO_AI_LIMIT_EXCEEDED',
+          buildUsage({ remaining: { ai: 1, noAi: 1 } }),
+          buildUsage({ remaining: { ai: 1, noAi: 0 } })
+        );
+        render(<HomeWithAuth />);
+        fireEvent.click(await screen.findByRole('switch', { name: /AI 解析/ }));
+
+        selectFile();
+        fireEvent.click(submitButton());
+
+        await screen.findByText(/AI 解析なしの回数を使い切りました/);
+        expect(screen.queryByText('上限です')).not.toBeInTheDocument();
+        expect(countLinks('プランを見る')).toBe(1);
+        expect(countLinks('ログインする')).toBe(0);
+      });
+
+      it('案内に任せたあとスイッチをオンにしても、古いエラーは復活しない', async () => {
+        mockRejectedWithUsages(
+          'NO_AI_LIMIT_EXCEEDED',
+          buildUsage({ remaining: { ai: 1, noAi: 1 } }),
+          buildUsage({ remaining: { ai: 1, noAi: 0 } })
+        );
+        render(<HomeWithAuth />);
+        const toggle = await screen.findByRole('switch', { name: /AI 解析/ });
+        fireEvent.click(toggle);
+        selectFile();
+        fireEvent.click(submitButton());
+        await screen.findByText(/AI 解析なしの回数を使い切りました/);
+
+        fireEvent.click(screen.getByRole('switch', { name: /AI 解析/ }));
+
+        expect(screen.queryByText('上限です')).not.toBeInTheDocument();
+      });
+
+      it('NO_AI で断られた後もスイッチがオンのままで案内が出ないときは、エラーの文を出す', async () => {
+        mockRejectedWithUsages(
+          'NO_AI_LIMIT_EXCEEDED',
+          buildUsage({ remaining: { ai: 1, noAi: 1 } }),
+          buildUsage({ remaining: { ai: 1, noAi: 0 } })
+        );
+        render(<HomeWithAuth />);
+        await screen.findByRole('switch', { name: /AI 解析/ });
+
+        selectFile();
+        fireEvent.click(submitButton());
+
+        expect(await screen.findByText('上限です')).toBeInTheDocument();
+        expect(countLinks('プランを見る')).toBe(1);
+      });
+
+      it('読み直しに失敗したときは、エラーの文を出す', async () => {
+        let usageCalls = 0;
+        global.fetch = jest.fn((input: RequestInfo | URL) => {
+          if (input === '/api/usage') {
+            usageCalls += 1;
+            return usageCalls === 1
+              ? Promise.resolve({ ok: true, status: 200, json: async () => buildUsage() })
+              : Promise.resolve({ ok: false, status: 500, json: async () => ({}) });
+          }
+          return Promise.resolve({
+            ok: false,
+            status: 429,
+            json: async () => ({ error: 'AI_LIMIT_EXCEEDED', message: '上限です' }),
+          });
+        }) as jest.Mock;
+        render(<HomeWithAuth />);
+        await screen.findByText(/今月の残り/);
+
+        selectFile();
+        fireEvent.click(submitButton());
+
+        expect(await screen.findByText('上限です')).toBeInTheDocument();
+        expect(countLinks('プランを見る')).toBe(1);
       });
 
       it('エラーが無いときは、残りの案内の側にボタンを出す', async () => {
@@ -1331,9 +1409,11 @@ describe('Home', () => {
       selectFile();
       fireEvent.click(submitButton());
 
-      await screen.findByText('上限です');
       await waitFor(() => expect(screen.getByRole('switch', { name: /AI 解析/ })).toBeDisabled());
       expect(screen.getByRole('switch', { name: /AI 解析/ })).not.toBeChecked();
+      // 読み直した残りの案内に任せ、エラーの文は出さない
+      expect(screen.getByText(/今月の AI 解析の回数を使い切りました/)).toBeInTheDocument();
+      expect(screen.queryByText('上限です')).not.toBeInTheDocument();
     });
 
     it('最初の取得に失敗し、上限で読み直して初めて読めたときは既定値を入れる', async () => {
