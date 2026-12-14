@@ -1,10 +1,11 @@
 ---
 sources:
   - web/src/app/api/health/route.ts
+  - web/src/lib/app-version.ts
   - web/src/app/api/auth/[...nextauth]/route.ts
   - web/src/auth.ts
   - web/src/lib/auth/session.ts
-sources_hash: c3c7b99246bed8f7342511ccff38fa255ffda93de37f074da4cf67b247fbc7d6
+sources_hash: 66ba44b9eed9f4f07136379c76d4956c11314aa8223ca864298e92019ff2350f
 ---
 
 # システム系の API
@@ -20,7 +21,7 @@ sources_hash: c3c7b99246bed8f7342511ccff38fa255ffda93de37f074da4cf67b247fbc7d6
 
 ## 入力と出力
 
-- 死活確認の応答の形は nagiyu/nagiyu-nextjs の `docs/health-route.md` のとおり。`service` は `quick-clip`、`version` は環境変数 `APP_VERSION`、なければ `1.0.0`。DynamoDB、S3、Batch への接続は確かめない
+- 死活確認の応答の形は nagiyu/nagiyu-nextjs の `docs/health-route.md` のとおり。`service` は `quick-clip`、`version` は環境変数 `APP_VERSION`、なければ `0.1.0`。DynamoDB、S3、Batch への接続は確かめない
 - 認証は next-auth の GET だけを公開する。POST は公開しない (サインアウトは Auth サービスの URL へ遷移する)。Quick Clip には認証の提供元 (プロバイダー) がなく、Auth サービスが発行した JWT を検証するだけ (nagiyu/nagiyu-nextjs の `docs/auth-config.md`)。JWT を検証する鍵 `AUTH_SECRET` は、[Auth のシークレット](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/services/auth/specs/resource/secrets.md)にある
 - ログインしていなくても、すべての画面と API を使える。ログインの有無で変わるのは、利用の[段](../term/usage-tier.md)だけ
 - サーバー側の処理がセッションを読むとき、`AUTH_SECRET` が未設定や、壊れた Cookie でセッションの検証が例外になっても、未ログインとして扱い、落とさない

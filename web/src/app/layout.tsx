@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { ServiceLayout } from '@nagiyu/ui';
 import { SessionHeader, SessionProviderWrapper } from '@nagiyu/ui/session-provider';
 import { AuthUrlProvider } from '@/components/AuthUrlProvider';
+import { getAppVersion } from '@/lib/app-version';
 import { quickClipPrivacySections } from '@/lib/privacy-policy';
 import '@nagiyu/ui/tokens.css';
 import '@nagiyu/ui/base.css';
@@ -31,7 +32,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const version = process.env.APP_VERSION || '0.1.0';
+  const version = getAppVersion();
   // client component 内で参照するとビルド時にインライン化されて空文字になるため、
   // サーバーのランタイム env から解決して prop として渡す。
   const authUrl = process.env.NEXT_PUBLIC_AUTH_URL ?? '';

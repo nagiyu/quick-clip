@@ -2,7 +2,7 @@
 sources:
   - web/src/app/legal/tokushoho/page.tsx
   - web/src/app/layout.tsx
-sources_hash: bb0ff96d0e7e222b547954d8b3c48c2118a42968f434db00d4b45b3b29f86992
+sources_hash: 8df1880178c591dfb46eb084ecee93199e6716ae436de3529e5346b5cc2939f7
 ---
 
 # 特定商取引法画面
