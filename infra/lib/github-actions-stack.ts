@@ -73,18 +73,14 @@ export class GitHubActionsStack extends cdk.Stack {
             )
           ),
         }),
-        // デプロイは、NextAuth のシークレットと OpenAI の API キーを読んで CDK の context に渡す。
+        // デプロイは、NextAuth のシークレットを読んで CDK の context に渡す。
         // NextAuth のシークレットは auth の資材だが、認証を使うので避けられない。読み取りだけにする
         new iam.PolicyStatement({
           actions: ['secretsmanager:GetSecretValue'],
           // シークレットの ARN は、名前の後ろに - と 6 文字の乱数が付く
           resources: [
-            `nagiyu-auth-nextauth-secret-${environment}`,
-            `nagiyu-${service.serviceName}-openai-api-key-${environment}`,
-          ].map(
-            (name) =>
-              `arn:${cdk.Aws.PARTITION}:secretsmanager:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:secret:${name}-??????`
-          ),
+            `arn:${cdk.Aws.PARTITION}:secretsmanager:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:secret:nagiyu-auth-nextauth-secret-${environment}-??????`,
+          ],
         }),
         new iam.PolicyStatement({
           actions: ['cloudformation:DescribeStacks'],

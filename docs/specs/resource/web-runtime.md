@@ -5,7 +5,7 @@ sources:
   - .github/workflows/deploy.yml
   - web/Dockerfile
   - web/src/app/jobs/[jobId]/VideoAd.tsx
-sources_hash: d6814828380379b44bd2c20b438c451646074ada91e9c89cb1d8e5600c30e5c6
+sources_hash: 4fd81e6f32cdaad02b33d295edde0ce824ae43bee68de6dcd9604e8706fe6bd9
 ---
 
 # Web の実行環境
@@ -59,7 +59,7 @@ Next.js の Web を動かす Lambda 関数と、その実行ロール・ログ�
 | `ERROR_EVENTS_TABLE_NAME` | エラー履歴の書き込み先 | `nagiyu-error-events-{env}` |
 
 - `AUTH_SECRET` は Auth が作るシークレットを読むだけで、Quick Clip では作らない ([Auth のシークレット](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/services/auth/specs/resource/secrets.md)、[認証の規約](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/rules/authentication.md))。デプロイのワークフローが Secrets Manager から読み、CDK の context で渡す。実行中に Secrets Manager は読まない
-- OpenAI の API キーは Web に渡さない。Batch のジョブ定義だけが持つ ([シークレット](./secrets.md))
+- OpenAI の API キーは Web に渡さない。Batch のジョブ定義だけが参照する ([シークレット](./secrets.md))
 
 ### ビルド時に入る値
 

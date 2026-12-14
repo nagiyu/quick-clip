@@ -10,7 +10,7 @@ sources:
   - core/src/libs/volume-highlight.service.ts
   - core/src/libs/ffmpeg-video-analyzer.ts
   - core/src/libs/transcription.service.ts
-sources_hash: cefd6ada2caa854877d71c6da65e88506563113e9c66f6d67cdd96211d7fd1ff
+sources_hash: 4da07b497e7db2063b2c5bcedaa416b34ced8edee1c7cffae33386ff9351eadc
 ---
 
 # バッチの実行環境
@@ -84,7 +84,7 @@ sources_hash: cefd6ada2caa854877d71c6da65e88506563113e9c66f6d67cdd96211d7fd1ff
 | `DYNAMODB_TABLE_NAME` | [ジョブのテーブル](../data/jobs-table.md)の名前 | `nagiyu-quick-clip-jobs-{env}` |
 | `S3_BUCKET` | [ストレージ](./storage.md)のバケットの名前 | `nagiyu-quick-clip-storage-{env}` |
 | `AWS_REGION` | リージョン | スタックのリージョン |
-| `OPENAI_API_KEY` | OpenAI の API キー | CDK の context `openAiApiKey`。デプロイのワークフローが[シークレット](./secrets.md)から取り出して渡す。なければ仮の値 `PLACEHOLDER` |
+| `OPENAI_API_KEY` | OpenAI の API キー | [シークレット](./secrets.md)の `apiKey`。ジョブ定義は値を持たず、シークレットを参照する (`secrets`)。コンテナの起動のときに、タスク実行ロールが読んで入れる |
 | `ERROR_EVENTS_TABLE_NAME` | エラー履歴の書き込み先 | `nagiyu-error-events-{env}` |
 
 投入のたびに変わる値 (`BATCH_COMMAND`、`JOB_ID`、`EMOTION_FILTER`、`AI_ANALYSIS`) は、Web が投入のときに渡す。ジョブ名は `quick-clip-extract-{jobId}` (128 文字まで)。
@@ -94,12 +94,14 @@ sources_hash: cefd6ada2caa854877d71c6da65e88506563113e9c66f6d67cdd96211d7fd1ff
 | ロール | 対象 | 許可する操作 |
 |---|---|---|
 | タスク実行ロール | AWS 管理ポリシー `AmazonECSTaskExecutionRolePolicy` | イメージの取得とログの出力に必要な操作 |
+| タスク実行ロール | [シークレット](./secrets.md) `nagiyu-quick-clip-openai-api-key-{env}` | CDK の `grantRead` が付ける、`secretsmanager:GetSecretValue` と `secretsmanager:DescribeSecret` |
 | ジョブロール | [ストレージ](./storage.md)のバケットとそのオブジェクト | CDK の `grantReadWrite` が付ける、読み取り・一覧・書き込み・削除 |
 | ジョブロール | [ジョブのテーブル](../data/jobs-table.md) | CDK の `grantReadWriteData` が付ける、読み取りと書き込み (削除を含む) |
 | ジョブロール | [エラーイベントのテーブル](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/specs/data/error-events.md) | `dynamodb:PutItem` |
 
-- ジョブロールは Secrets Manager を読む権限を持たない。OpenAI の API キーは、デプロイのときにジョブ定義の環境変数へ入る
-- ジョブ定義の環境変数は平文でジョブ定義に残るため、ジョブ定義を読める人は OpenAI の API キーも読める
+- OpenAI の API キーを、ジョブ定義の環境変数に平文で持たない。持つと、値が CloudFormation のテンプレートとジョブ定義に残り、Secrets Manager の権限が無くても、テンプレートやジョブ定義を読める人が読めるため
+- シークレットを読むのは、コンテナを起動するタスク実行ロールだけにする。ジョブロール (コンテナの中のコード) は Secrets Manager を読む権限を持たない
+- ジョブ定義はシークレットを名前で指す (ARN の末尾の乱数を含まない形)。シークレットのスタックとの間に Export/Import を作らないため
 
 ## Batch の失敗の通知
 

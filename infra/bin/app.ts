@@ -28,9 +28,6 @@ const stackEnv = {
   region: process.env.CDK_DEFAULT_REGION || 'us-east-1',
 };
 
-// OpenAI API キー（デプロイ時に --context openAiApiKey=xxx で渡す、未指定の場合は PLACEHOLDER）
-const openAiApiKey = app.node.tryGetContext('openAiApiKey') || 'PLACEHOLDER';
-
 // Auth サービスの JWT 検証鍵（デプロイ時に --context nextAuthSecret=xxx で渡す、未指定の場合は PLACEHOLDER）。
 // PLACEHOLDER ではログインの検証が通らず匿名扱いになるだけで、主要機能は動く。
 const nextAuthSecret = app.node.tryGetContext('nextAuthSecret') || 'PLACEHOLDER';
@@ -64,12 +61,12 @@ const batchStack = new BatchStack(app, `NagiyuQuickClipBatch${envSuffix}`, {
   env: stackEnv,
   storageBucket: storageStack.storageBucket,
   jobsTable: dynamoStack.jobsTable,
-  openAiApiKey,
   description: `QuickClip Batch - ${env} environment`,
 });
 batchStack.addDependency(storageStack);
 batchStack.addDependency(dynamoStack);
 batchStack.addDependency(ecrStack);
+batchStack.addDependency(secretsStack);
 
 // Batch ARN を命名規則から直接計算し、CloudFormation Export/Import 依存を回避する
 // batchStack.jobQueueArn / jobDefinitionArns (Fn::GetAtt トークン) を渡すと CDK が自動的に
