@@ -1697,6 +1697,54 @@ describe('HighlightsPage', () => {
     });
   });
 
+  it('失敗したクリップがあるとき「件生成済」に失敗の件数を足す', async () => {
+    global.fetch = withJobRoute(
+      jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          highlights: [
+            {
+              highlightId: 'h-1',
+              jobId: 'job-1',
+              order: 1,
+              startSec: 10,
+              endSec: 20,
+              source: 'motion',
+              status: 'unconfirmed',
+              clipStatus: 'GENERATED',
+            },
+            {
+              highlightId: 'h-2',
+              jobId: 'job-1',
+              order: 2,
+              startSec: 30,
+              endSec: 40,
+              source: 'volume',
+              status: 'unconfirmed',
+              clipStatus: 'FAILED',
+            },
+            {
+              highlightId: 'h-3',
+              jobId: 'job-1',
+              order: 3,
+              startSec: 50,
+              endSec: 60,
+              source: 'volume',
+              status: 'unconfirmed',
+              clipStatus: 'GENERATING',
+            },
+          ],
+        }),
+      }) as jest.Mock
+    );
+
+    render(<HighlightsPage params={Promise.resolve({ jobId: 'job-1' })} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('1 / 3 件生成済・失敗 1 件')).toBeInTheDocument();
+    });
+  });
+
   it('hasPendingOrGenerating = false のとき「件生成済」が表示されない', async () => {
     global.fetch = withJobRoute(
       jest.fn().mockResolvedValue({
