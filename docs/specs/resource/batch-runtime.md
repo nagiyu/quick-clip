@@ -10,7 +10,7 @@ sources:
   - core/src/libs/volume-highlight.service.ts
   - core/src/libs/ffmpeg-video-analyzer.ts
   - core/src/libs/transcription.service.ts
-sources_hash: c518bf164d490547b015534d1bdee5e64890abc9ff89b84de12573ddb5b8a61d
+sources_hash: ddf6faa4b777bc308ae3950c8d852271ffefbe404e5737df29a6d45cc1089d13
 ---
 
 # バッチの実行環境
@@ -87,7 +87,7 @@ sources_hash: c518bf164d490547b015534d1bdee5e64890abc9ff89b84de12573ddb5b8a61d
 | `OPENAI_API_KEY` | OpenAI の API キー | CDK の context `openAiApiKey`。デプロイのワークフローが[シークレット](./secrets.md)から取り出して渡す。なければ仮の値 `PLACEHOLDER` |
 | `ERROR_EVENTS_TABLE_NAME` | エラー履歴の書き込み先 | `nagiyu-error-events-{env}` |
 
-投入のたびに変わる値 (`BATCH_COMMAND`、`JOB_ID`、`EMOTION_FILTER`、`EMOTION_SCORING_METHOD`、`AI_ANALYSIS`) は、Web が投入のときに渡す。ジョブ名は `quick-clip-extract-{jobId}` (128 文字まで)。
+投入のたびに変わる値 (`BATCH_COMMAND`、`JOB_ID`、`EMOTION_FILTER`、`AI_ANALYSIS`) は、Web が投入のときに渡す。ジョブ名は `quick-clip-extract-{jobId}` (128 文字まで)。
 
 ## 権限
 
