@@ -260,6 +260,61 @@ describe('PATCH /api/jobs/[jobId]/highlights/[highlightId]', () => {
     );
   });
 
+  it.each([
+    { storedStatus: 'accepted', requestedStatus: 'rejected' },
+    { storedStatus: 'unconfirmed', requestedStatus: 'accepted' },
+    { storedStatus: 'rejected', requestedStatus: 'accepted' },
+  ] as const)(
+    '正常系: 時間と status を一緒に送ると、保存済みが $storedStatus でも、送った $requestedStatus は使わず unconfirmed にする',
+    async ({ storedStatus, requestedStatus }) => {
+      mockGetById
+        .mockResolvedValueOnce({
+          highlightId: 'h1',
+          jobId: 'job-1',
+          order: 1,
+          startSec: 10,
+          endSec: 20,
+          source: 'motion',
+          status: storedStatus,
+          clipStatus: 'GENERATED',
+        })
+        .mockResolvedValueOnce({
+          highlightId: 'h1',
+          jobId: 'job-1',
+          order: 1,
+          startSec: 11,
+          endSec: 20,
+          source: 'motion',
+          status: storedStatus,
+          clipStatus: 'GENERATED',
+        });
+      mockUpdate.mockImplementationOnce(
+        async (_jobId: string, _highlightId: string, updates: Record<string, unknown>) => ({
+          highlightId: 'h1',
+          jobId: 'job-1',
+          order: 1,
+          startSec: 11,
+          endSec: 20,
+          source: 'motion',
+          ...updates,
+        })
+      );
+
+      const response = await PATCH(createRequest({ status: requestedStatus, startSec: 11 }), {
+        params: Promise.resolve({ jobId: 'job-1', highlightId: 'h1' }),
+      });
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(mockUpdate).toHaveBeenCalledWith(
+        'job-1',
+        'h1',
+        expect.objectContaining({ status: 'unconfirmed', clipStatus: 'GENERATING' })
+      );
+      expect(body).toEqual(expect.objectContaining({ status: 'unconfirmed' }));
+    }
+  );
+
   it('正常系: 時間変更なしの更新は通常更新する', async () => {
     mockGetById.mockResolvedValue({
       highlightId: 'h1',
@@ -437,6 +492,7 @@ describe('PATCH /api/jobs/[jobId]/highlights/[highlightId]', () => {
       expect(mockUpdate).toHaveBeenCalledWith('job-1', 'h1', {
         startSec: 11,
         endSec: 21,
+        status: 'unconfirmed',
         clipStatus: 'GENERATING',
         clipGeneratingStartedAt: 1700000123456,
       });

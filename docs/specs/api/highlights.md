@@ -9,7 +9,7 @@ sources:
   - web/src/lib/api-error-reporting.ts
   - core/src/libs/highlight.service.ts
   - core/src/libs/domain-error-messages.ts
-sources_hash: c66140a6cffea35268a149b5426eb5db461c7fa8120410e128807b9001b32dff
+sources_hash: fe6c8b6d452171fb00585421660cdfbe936d54102da80b0fac86b0838554e0f8
 ---
 
 # 見どころ API
@@ -52,7 +52,7 @@ sources_hash: c66140a6cffea35268a149b5426eb5db461c7fa8120410e128807b9001b32dff
 - `startSec` か `endSec` を含む更新は、クリップを作り直す。受け付けると次を行う
     1. 見どころを読む。ないか、期限を過ぎているときは 404
     2. `clipStatus` が `GENERATING` なら 409。作り直しを重ねない
-    3. 採否が `accepted` か `rejected` なら `unconfirmed` に戻す
+    3. 採否を `unconfirmed` にする。本文に `status` があっても使わない
     4. `clipStatus` を `GENERATING` にし、`clipGeneratingStartedAt` を今にして保存する
     5. [クリップ再生成](../batch/clip-regenerate.md)の Lambda を、結果を待たずに (非同期で) 起動する。渡すのは `jobId`、`highlightId`、保存後の `startSec`、`endSec`
 - 起動に失敗したときは、`clipStatus` を `FAILED` にして、保存した見どころを 200 で返す。Admin へ報告する (題名は「Web API: クリップ再生成起動エラー」)
@@ -105,4 +105,5 @@ flowchart TD
 - Lambda の起動に失敗したときは、`FAILED` にする。`GENERATING` のまま残すと、誰も完了させず、以降の変更も 409 で受け付けられなくなるため。時刻の更新では、保存した見どころを 200 で返して Admin に報告し、作り直しでは 500 にする
 - 復旧の 360 秒は、Lambda のタイムアウト (300 秒) に 60 秒を足した値。非同期の起動はキューで待ってから動き出し、`GENERATING` の時刻は Web が起動を頼んだ時点で記録するため、Lambda が実際に動き始めるのはそれより後になる。タイムアウトちょうどで見切ると、まだ動いている作り直しを失敗扱いにしかねない
 - `clipGeneratingStartedAt` がない見どころは、復旧の対象にしない。いつから `GENERATING` なのか分からず、作り直しの最中のものを誤って失敗扱いにしかねないため
+- 時刻を含む更新は、本文の `status` によらず、採否を `unconfirmed` にする。採否は作り直す前のクリップを見て付けたもので、作り直したクリップにはまだ誰も採否を付けていないため。本文の `status` を使うかどうかを、保存済みの採否で変えない
 - 終了を動かさない更新は、動画の長さの上限を見ない。保存済みの終了がジョブの `durationSec` を超えている見どころがありうるが、その採否や開始の調整まで止めないため
