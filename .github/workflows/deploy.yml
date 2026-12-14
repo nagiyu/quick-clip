@@ -201,14 +201,13 @@ jobs:
             echo "proceed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # Lambda と Batch は、シークレットの値を環境変数に持つ。デプロイと同じ値を渡さないと、差分に仮の値が出る
+      # Lambda は、シークレットの値を環境変数に持つ。デプロイと同じ値を渡さないと、差分に仮の値が出る
       - name: Fetch secrets from Secrets Manager
         if: steps.lock-gate.outputs.proceed == 'true'
         uses: aws-actions/aws-secretsmanager-get-secrets@v2
         with:
           secret-ids: |
             NEXTAUTH_SECRET,nagiyu-auth-nextauth-secret-${{ env.ENVIRONMENT }}
-            OPENAI_API_KEY,nagiyu-quick-clip-openai-api-key-${{ env.ENVIRONMENT }}
           parse-json-secrets: true
 
       # cdk diff は、スタックを指定しなければ全部のスタックを比べる
@@ -220,8 +219,7 @@ jobs:
         run: |
           npm run cdk -- diff \
             --context env="$ENVIRONMENT" \
-            --context nextAuthSecret="$NEXTAUTH_SECRET" \
-            --context openAiApiKey="$OPENAI_API_KEY_APIKEY"
+            --context nextAuthSecret="$NEXTAUTH_SECRET"
 
   infrastructure-base:
     needs: diff
@@ -348,7 +346,6 @@ jobs:
         with:
           secret-ids: |
             NEXTAUTH_SECRET,nagiyu-auth-nextauth-secret-${{ env.ENVIRONMENT }}
-            OPENAI_API_KEY,nagiyu-quick-clip-openai-api-key-${{ env.ENVIRONMENT }}
           parse-json-secrets: true
 
       # 先のジョブでデプロイしたスタックも含めて、全部をデプロイする (変わっていなければ何もしない)
@@ -360,7 +357,6 @@ jobs:
           npm run cdk -- deploy --all \
             --context env="$ENVIRONMENT" \
             --context nextAuthSecret="$NEXTAUTH_SECRET" \
-            --context openAiApiKey="$OPENAI_API_KEY_APIKEY" \
             --require-approval never
 
   verify:

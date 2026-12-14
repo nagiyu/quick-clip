@@ -4,7 +4,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - infra/lib/github-actions-stack.ts
   - .github/workflows/deploy.yml
-sources_hash: ed92bb6bca048174cc7e650f5c240628c2b7427bd6ff0a88753801bcd0a13560
+sources_hash: 549c5ab391afafabfd408f382396ce1c75db5de8336c1e00950136f691346f87
 ---
 
 # QuickClip のデプロイ先
@@ -46,7 +46,7 @@ DNS レコードは、dev は CloudFront の基底スタックが、prod は sha
 |---|---|
 | CDK の bootstrap のロール (`cdk-hnb659fds-*`) の引き受け | `cdk diff` と `cdk deploy` |
 | `nagiyu-quick-clip-ecr-{env}` (web)・`-batch-ecr-{env}`・`-lambda-clip-ecr-{env}`・`-lambda-zip-ecr-{env}` への push (push の最後に確かめるマニフェストの読み取りを含む) と、ECR のログイン | イメージの push |
-| `nagiyu-auth-nextauth-secret-{env}` と `nagiyu-quick-clip-openai-api-key-{env}` の `secretsmanager:GetSecretValue` | `cdk diff` と `cdk deploy` に渡す context |
+| `nagiyu-auth-nextauth-secret-{env}` の `secretsmanager:GetSecretValue` | `cdk diff` と `cdk deploy` に渡す context |
 | `NagiyuQuickClip*` のスタックの `cloudformation:DescribeStacks` | スタックの出力の読み取り |
 | public ECR のログイン | イメージのビルド (ベースイメージの pull) |
 
@@ -84,7 +84,7 @@ flowchart TD
 | `infrastructure-app` | シークレットを取り出し、全スタックをデプロイする (`--all`) |
 | `verify` | CloudFront のスタックの出力からディストリビューションのドメイン名を取り出し、そのドメインの `/api/health` が 200 を返すまで確かめる。dev では、載せたブランチとコミットを、ロックの置き場の `quick-clip/current` に書く |
 
-シークレットは、NextAuth のシークレットを `--context nextAuthSecret` に、OpenAI の API キーを `--context openAiApiKey` に渡す。渡さないと仮の値 `PLACEHOLDER` で合成される。web のイメージには、GitHub Environment の変数 `VAST_TAG_URL` を、ビルド引数 `NEXT_PUBLIC_VAST_TAG_URL` で渡す ([Web の実行環境](./resource/web-runtime.md))。
+シークレットは、NextAuth のシークレットを `--context nextAuthSecret` に渡す。渡さないと仮の値 `PLACEHOLDER` で合成される。OpenAI の API キーは渡さない。Batch のジョブ定義が、シークレットを直に参照する ([シークレット](./resource/secrets.md))。web のイメージには、GitHub Environment の変数 `VAST_TAG_URL` を、ビルド引数 `NEXT_PUBLIC_VAST_TAG_URL` で渡す ([Web の実行環境](./resource/web-runtime.md))。
 
 CloudFront のキャッシュ削除は行わない。
 

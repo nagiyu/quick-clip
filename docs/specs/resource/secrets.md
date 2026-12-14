@@ -6,12 +6,12 @@ sources:
   - infra/bin/app.ts
   - .github/workflows/deploy.yml
   - batch/src/lib/environment.ts
-sources_hash: ebff90f0313c52c0ce6b435d50324bd91fd6bae49a0c5b6f8ea8ac82a812a335
+sources_hash: 72f67d675074a6eb2b35bae7b7bb9164a848dc09ff6dd2ba4b6ba54235c2129c
 ---
 
 # シークレット
 
-OpenAI の API キーを持つ Secrets Manager のシークレット。値は、デプロイのときに読まれ、Batch のジョブ定義の環境変数に入る。
+OpenAI の API キーを持つ Secrets Manager のシークレット。Batch のジョブ定義がこのシークレットを参照し、ジョブのコンテナの起動のときに、値が環境変数に入る。
 
 ## リソース
 
@@ -34,20 +34,18 @@ OpenAI の API キーを持つ Secrets Manager のシークレット。値は、
 
 ## 環境変数
 
-シークレットの値は、デプロイのワークフロー (`.github/workflows/deploy.yml`) が Secrets Manager から読み、CDK の context で渡す。実行中のコンテナは Secrets Manager を読まない。
+Batch の 3 つのジョブ定義が、ジョブ定義の `secrets` でシークレットを参照する ([バッチの実行環境](./batch-runtime.md))。値は、ジョブのコンテナの起動のときに、タスク実行ロールが Secrets Manager から読んで入れる。デプロイのワークフローと CDK は値を読まない。
 
-| シークレットの値 | CDK の context | 環境変数 |
+| シークレットの値 | 参照の形 | 環境変数 |
 |---|---|---|
-| `apiKey` | `openAiApiKey` | `OPENAI_API_KEY` (Batch の 3 つのジョブ定義。[バッチの実行環境](./batch-runtime.md)) |
+| `apiKey` | `arn:aws:secretsmanager:{region}:{account}:secret:nagiyu-quick-clip-openai-api-key-{env}:apiKey::` | `OPENAI_API_KEY` |
 
-- ワークフローは、シークレットの JSON を展開して環境変数に置く。`apiKey` は `OPENAI_API_KEY_APIKEY` になる
-- 値は、全スタックの差分を取る `diff` と、全スタックをデプロイする `infrastructure-app` の 2 つのジョブで渡す。`diff` でも渡すのは、渡さないとジョブ定義の環境変数に仮の値への差分が出るため
-- 値を変えたら、Quick Clip を再デプロイしないと、ジョブ定義に届かない
-- 再デプロイのあとに投入するジョブから、新しい値になる。投入はジョブ定義の版を指定しないので、最新の版が使われる。再デプロイの前に投入したジョブは、古い値のまま動く
+- 値を変えたら、そのあとに起動するジョブから新しい値になる。再デプロイは要らない。起動済みのジョブは、古い値のまま動く
+- コンテナの中のコードは Secrets Manager を読まない。読むのは、コンテナを起動するタスク実行ロールだけ
 
 ## 権限
 
-このシークレットを読むのは、デプロイのワークフローが引き受ける GitHub Actions のロールだけ ([デプロイ先](../deploy.md)の「GitHub Actions のロール」)。Batch と Web の実行のロールは、読む権限を持たない ([バッチの実行環境](./batch-runtime.md)、[Web の実行環境](./web-runtime.md))。
+このシークレットを読むのは、Batch のタスク実行ロールだけ ([バッチの実行環境](./batch-runtime.md))。Batch のジョブロールと Web の実行のロールは、読む権限を持たない ([Web の実行環境](./web-runtime.md))。デプロイのワークフローが引き受ける GitHub Actions のロールも、読む権限を持たない ([デプロイ先](../deploy.md)の「GitHub Actions のロール」)。
 
 ## AUTH_SECRET
 
@@ -55,8 +53,8 @@ OpenAI の API キーを持つ Secrets Manager のシークレット。値は、
 
 ## 理由
 
-- API キーを環境変数で渡す作りなので、ジョブロールに Secrets Manager の権限は要らない。代わりに、値がジョブ定義に平文で残る
-- シークレットのスタックを ECR のスタックと同じジョブで先にデプロイするのは、アプリのスタックのデプロイが、シークレットの値を読むため
+- 値をデプロイで読んでジョブ定義の環境変数に入れると、値が CloudFormation のテンプレートとジョブ定義に平文で残る。そうなると、Secrets Manager の権限が無くても、テンプレートやジョブ定義を読める人が値を読める。ジョブ定義からシークレットを参照すれば、値はどちらにも残らない
+- シークレットのスタックを ECR のスタックと同じジョブで先にデプロイするのは、Batch のジョブ定義が参照するシークレットを、先に作っておくため
 
 ## 手順
 
@@ -64,7 +62,7 @@ AWS CLI は、環境ごとに `--profile nagiyu-dev` か `--profile nagiyu-prod`
 
 ### OpenAI の API キーを設定する
 
-初回のデプロイでは、シークレットが仮の値で作られる。実際のキーで上書きしてから、Quick Clip を再デプロイする。
+初回のデプロイでは、シークレットが仮の値で作られる。実際のキーで上書きする。
 
 1. OpenAI の管理画面で、API キーを発行する
 2. シークレットの値を上書きする
@@ -76,32 +74,8 @@ AWS CLI は、環境ごとに `--profile nagiyu-dev` か `--profile nagiyu-prod`
         --region us-east-1 --profile nagiyu-{env}
     ```
 
-3. Quick Clip を再デプロイする ([Quick Clip を再デプロイする](#quick-clip-を再デプロイする))。値はデプロイのときにジョブ定義へ入るので、上書きしただけでは Batch に届かない
-4. 確かめる。ジョブ定義の最新の版が、再デプロイの前より増えていることを見る
-
-    ```bash
-    aws batch describe-job-definitions \
-        --job-definition-name nagiyu-quick-clip-{env}-small --status ACTIVE \
-        --query 'max_by(jobDefinitions, &revision).revision' \
-        --region us-east-1 --profile nagiyu-{env}
-    ```
-
-    そのうえで dev で、AI 解析ありの動画を流し、進捗の文字起こしが終わることを見る。OpenAI の実際のキーが要るので、CI には置かない。ジョブ定義の環境変数には値が平文で残るため、確かめるときに表示しない
-
-### Quick Clip を再デプロイする
-
-値を環境変数へ反映するために、`.github/workflows/deploy.yml` を手動実行する。入力は `environment` (`dev` か `prod`) と `mode` (`deploy`)。手動実行は、`--ref` で指したブランチのコードをそのままデプロイするので、ブランチを必ず指定する。
-
-| 環境 | `--ref` | 理由 |
-|---|---|---|
-| prod | `master` | 既定の `develop` から流すと、`develop` のまだリリースしていない資材が本番に出るため |
-| dev | 今 dev に載っている資材のブランチ (dev へ最後にデプロイした run のブランチ) | 既定の `develop` から流すと、`integration/**` の版が載っているときに、その版を上書きするため |
-
-```bash
-gh workflow run deploy.yml --ref master -f environment=prod -f mode=deploy
-gh workflow run deploy.yml --ref <dev に載っているブランチ> -f environment=dev -f mode=deploy
-```
+3. 確かめる。dev で、AI 解析ありの動画を流し、進捗の文字起こしが終わることを見る。OpenAI の実際のキーが要るので、CI には置かない。再デプロイは要らない。値は、ジョブのコンテナの起動のときに読まれる
 
 ### シークレットを入れ替える
 
-入れ替えの周期は決めない。漏れたとき、または理由があるときに行う。OpenAI の管理画面で新しいキーを発行し、「OpenAI の API キーを設定する」の手順で上書きして、再デプロイする。再デプロイが済むまで、Batch は古いキーのまま動く。古いキーは、OpenAI の管理画面で無効にする。
+入れ替えの周期は決めない。漏れたとき、または理由があるときに行う。OpenAI の管理画面で新しいキーを発行し、「OpenAI の API キーを設定する」の手順で上書きする。上書きのあとに起動するジョブから、新しいキーになる。古いキーは、実行中のジョブが終わってから、OpenAI の管理画面で無効にする。

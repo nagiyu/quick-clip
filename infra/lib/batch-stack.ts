@@ -4,6 +4,7 @@ import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import { Construct } from 'constructs';
 import { getImageTag, grantErrorEventsWrite, importSharedVpc } from '@nagiyu/infra-common';
@@ -13,7 +14,6 @@ export interface BatchStackProps extends cdk.StackProps {
   environment: QuickClipEnvironment;
   storageBucket: s3.IBucket;
   jobsTable: dynamodb.ITable;
-  openAiApiKey: string;
 }
 
 export class BatchStack extends cdk.Stack {
@@ -38,6 +38,22 @@ export class BatchStack extends cdk.Stack {
         iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AmazonECSTaskExecutionRolePolicy'),
       ],
     });
+
+    // API キーは、ジョブ定義に平文で残さないよう、コンテナの起動のときにタスク実行ロールで Secrets Manager から読ませる。
+    // シークレットは名前で指し、シークレットのスタックへの Export/Import を作らない
+    const openAiApiKeySecret = secretsmanager.Secret.fromSecretNameV2(
+      this,
+      'OpenAiApiKeySecret',
+      `nagiyu-quick-clip-openai-api-key-${props.environment}`
+    );
+    openAiApiKeySecret.grantRead(executionRole);
+    const openAiApiKeySecrets = [
+      {
+        name: 'OPENAI_API_KEY',
+        // 値は JSON なので、apiKey のキーだけを取り出す
+        valueFrom: `${openAiApiKeySecret.secretArn}:apiKey::`,
+      },
+    ];
 
     const jobRole = new iam.Role(this, 'BatchJobRole', {
       assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com'),
@@ -121,14 +137,11 @@ export class BatchStack extends cdk.Stack {
             value: this.region,
           },
           {
-            name: 'OPENAI_API_KEY',
-            value: props.openAiApiKey,
-          },
-          {
             name: 'ERROR_EVENTS_TABLE_NAME',
             value: `nagiyu-error-events-${props.environment}`,
           },
         ],
+        secrets: openAiApiKeySecrets,
       },
       timeout: { attemptDurationSeconds: 2 * 3600 },
       retryStrategy: { attempts: 1 },
@@ -174,14 +187,11 @@ export class BatchStack extends cdk.Stack {
             value: this.region,
           },
           {
-            name: 'OPENAI_API_KEY',
-            value: props.openAiApiKey,
-          },
-          {
             name: 'ERROR_EVENTS_TABLE_NAME',
             value: `nagiyu-error-events-${props.environment}`,
           },
         ],
+        secrets: openAiApiKeySecrets,
       },
       timeout: { attemptDurationSeconds: 3 * 3600 },
       retryStrategy: { attempts: 1 },
@@ -227,14 +237,11 @@ export class BatchStack extends cdk.Stack {
             value: this.region,
           },
           {
-            name: 'OPENAI_API_KEY',
-            value: props.openAiApiKey,
-          },
-          {
             name: 'ERROR_EVENTS_TABLE_NAME',
             value: `nagiyu-error-events-${props.environment}`,
           },
         ],
+        secrets: openAiApiKeySecrets,
       },
       timeout: { attemptDurationSeconds: 8 * 3600 },
       retryStrategy: { attempts: 1 },

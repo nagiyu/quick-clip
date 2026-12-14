@@ -12,7 +12,7 @@ export interface SecretsStackProps extends cdk.StackProps {
  *
  * OpenAI API キーを Secrets Manager で管理します。
  * 初回デプロイ時は PLACEHOLDER 値で作成し、後で AWS Console から実際の値を上書きします。
- * 実行時は CDK デプロイ時に --context openAiApiKey=xxx でキーを渡し、Lambda 環境変数として注入します。
+ * Batch のジョブ定義が、コンテナの起動のときにこのシークレットを参照して環境変数に入れます。
  */
 export class SecretsStack extends cdk.Stack {
   public readonly openAiApiKeySecret: secretsmanager.ISecret;
