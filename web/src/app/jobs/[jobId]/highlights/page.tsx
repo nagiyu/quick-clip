@@ -377,6 +377,11 @@ export default function HighlightsPage({ params }: HighlightsPageProps) {
     () => highlights.filter((h) => h.clipStatus === 'GENERATED').length,
     [highlights]
   );
+  // 失敗は待っても終わらないので、残りの件数を読み取れるよう生成済みとは別に数える
+  const failedCount = useMemo(
+    () => highlights.filter((h) => h.clipStatus === 'FAILED').length,
+    [highlights]
+  );
   const hasUngeneratedAcceptedClip = useMemo(
     () =>
       highlights.some(
@@ -832,6 +837,7 @@ export default function HighlightsPage({ params }: HighlightsPageProps) {
                       <CircularProgress size={16} />
                       <Typography variant="body2">
                         {generatedCount} / {highlights.length} 件生成済
+                        {failedCount > 0 && `・失敗 ${failedCount} 件`}
                       </Typography>
                     </Stack>
                   )}
