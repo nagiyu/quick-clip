@@ -10,7 +10,6 @@ import {
   JobService,
   TranscriptionService,
   EmotionHighlightService,
-  DecisionsEmotionHighlightService,
   createOpenAIClient,
   selectJobDefinition,
   type BatchStage,
@@ -194,7 +193,6 @@ describe('quick-clip core exports', () => {
   it('感情分析サービスがエクスポートされている', () => {
     expect(TranscriptionService).toBeDefined();
     expect(EmotionHighlightService).toBeDefined();
-    expect(DecisionsEmotionHighlightService).toBeDefined();
     expect(createOpenAIClient).toBeDefined();
   });
 });

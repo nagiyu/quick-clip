@@ -79,4 +79,3 @@ export { createOpenAIClient } from './libs/openai-client.js';
 export { TranscriptionService } from './libs/transcription.service.js';
 export type { TranscriptSegment } from './libs/transcription.service.js';
 export { EmotionHighlightService } from './libs/emotion-highlight.service.js';
-export { DecisionsEmotionHighlightService } from './libs/decisions-emotion-highlight.service.js';

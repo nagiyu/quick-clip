@@ -18,7 +18,6 @@ const mockAnalyzeMotion = jest.fn();
 const mockAnalyzeVolume = jest.fn();
 const mockTranscribe = jest.fn();
 const mockGetScores = jest.fn();
-const mockDecisionsGetScores = jest.fn();
 const mockSpawn = jest.fn();
 const mockPutObjectCommand = jest.fn().mockImplementation((input: unknown) => input);
 const TEST_ERRORS = {
@@ -134,12 +133,6 @@ jest.mock('../../../src/libs/emotion-highlight.service.js', () => ({
   })),
 }));
 
-jest.mock('../../../src/libs/decisions-emotion-highlight.service.js', () => ({
-  DecisionsEmotionHighlightService: jest.fn().mockImplementation(() => ({
-    getScores: mockDecisionsGetScores,
-  })),
-}));
-
 import { createErrorEventWriter, resetErrorEventWriter } from '@nagiyu/aws';
 import type { InMemoryErrorEventWriter } from '@nagiyu/aws';
 import {
@@ -192,7 +185,6 @@ describe('runQuickClipBatch', () => {
     mockSwitchToNoAiForJob.mockResolvedValue(undefined);
     mockTranscribe.mockResolvedValue([]);
     mockGetScores.mockResolvedValue([]);
-    mockDecisionsGetScores.mockResolvedValue([]);
     mockSpawn.mockImplementation(() => ({
       stderr: { on: jest.fn() },
       on: jest.fn().mockImplementation((event: string, handler: (code: number) => void) => {
@@ -583,119 +575,6 @@ describe('runQuickClipBatch', () => {
         }),
       ])
     );
-  });
-
-  describe('Decisions 方式の影の実行', () => {
-    const responsesScores = [{ second: 1, score: 0.9, dominantEmotion: 'excite' }];
-    const decisionsScores = [{ second: 5, score: 0.8, dominantEmotion: 'laugh' }];
-    const segments = [{ start: 1.0, end: 3.0, text: 'やばい！' }];
-
-    beforeEach(() => {
-      mockS3Send.mockResolvedValue({ Body: { pipe: jest.fn() } });
-      mockTranscribe.mockResolvedValue(segments);
-      mockGetScores.mockResolvedValue(responsesScores);
-      mockDecisionsGetScores.mockResolvedValue(decisionsScores);
-      mockAggregate.mockImplementation(
-        (
-          _motion: unknown,
-          _volume: unknown,
-          _duration: number,
-          emotion?: typeof responsesScores
-        ) =>
-          emotion
-            ? [
-                {
-                  startSec: emotion[0].second,
-                  endSec: emotion[0].second + 10,
-                  score: emotion[0].score,
-                  source: 'emotion',
-                  dominantEmotion: emotion[0].dominantEmotion,
-                },
-              ]
-            : []
-      );
-    });
-
-    it('両方の方式を同じ segments に対して走らせ、進捗は今の方式だけが報告する', async () => {
-      await runQuickClipBatch({ ...input, openAiApiKey: 'sk-test-key' });
-
-      expect(mockGetScores).toHaveBeenCalledWith(segments, 'any', expect.any(Function));
-      expect(mockDecisionsGetScores).toHaveBeenCalledTimes(1);
-      expect(mockDecisionsGetScores).toHaveBeenCalledWith(segments, 'any');
-    });
-
-    it('見どころには今の方式の結果だけを保存する', async () => {
-      await runQuickClipBatch({ ...input, openAiApiKey: 'sk-test-key' });
-
-      const saved = mockCreateMany.mock.calls[0][0] as { startSec: number }[];
-      expect(saved.map((h) => h.startSec)).toEqual([1]);
-    });
-
-    it('影が失敗しても結果・進捗・報告は変わらず、警告のログだけを残す', async () => {
-      mockDecisionsGetScores.mockRejectedValue(new Error('decisions 失敗'));
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-
-      await expect(
-        runQuickClipBatch({ ...input, openAiApiKey: 'sk-test-key' })
-      ).resolves.toBeUndefined();
-
-      const saved = mockCreateMany.mock.calls[0][0] as { startSec: number }[];
-      expect(saved.map((h) => h.startSec)).toEqual([1]);
-      expect(mockSwitchToNoAiForJob).not.toHaveBeenCalled();
-      const progresses = mockUpdateAnalysisProgress.mock.calls.map((call) => call[1]);
-      expect(progresses[progresses.length - 1]?.emotionScoring).toEqual({ status: 'done' });
-      expect(progresses.some((p) => p.emotionScoring?.status === 'failed')).toBe(false);
-      expect((createErrorEventWriter() as InMemoryErrorEventWriter).getRecords()).toEqual([]);
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('Decisions 方式の感情分析に失敗しました'),
-        expect.any(Error)
-      );
-      warn.mockRestore();
-    });
-
-    it('今の方式が失敗しても影は最後まで走り、比較ログが出る', async () => {
-      mockGetScores.mockRejectedValue(new Error('responses 失敗'));
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-      const info = jest.spyOn(console, 'info').mockImplementation(() => undefined);
-
-      await runQuickClipBatch({ ...input, openAiApiKey: 'sk-test-key' });
-
-      expect(mockDecisionsGetScores).toHaveBeenCalledTimes(1);
-      expect(mockSwitchToNoAiForJob).toHaveBeenCalledTimes(1);
-      const lines = info.mock.calls.map((call) => String(call[0]));
-      expect(lines.some((l) => l.includes('method=decisions'))).toBe(true);
-      warn.mockRestore();
-      info.mockRestore();
-    });
-
-    it('両方の見どころを jobId と方式つきの 1 行ずつ比較ログに出す', async () => {
-      const info = jest.spyOn(console, 'info').mockImplementation(() => undefined);
-
-      await runQuickClipBatch({ ...input, openAiApiKey: 'sk-test-key' });
-
-      const lines = info.mock.calls.map((call) => String(call[0]));
-      const responsesLines = lines.filter((l) => l.includes('method=responses'));
-      const decisionsLines = lines.filter((l) => l.includes('method=decisions'));
-      expect(responsesLines).toHaveLength(1);
-      expect(decisionsLines).toHaveLength(1);
-      expect(responsesLines[0]).toContain('jobId=job-1');
-      expect(responsesLines[0]).toContain(
-        JSON.stringify([{ startSec: 1, endSec: 11, source: 'emotion', dominantEmotion: 'excite' }])
-      );
-      expect(decisionsLines[0]).toContain('jobId=job-1');
-      expect(decisionsLines[0]).toContain(
-        JSON.stringify([{ startSec: 5, endSec: 15, source: 'emotion', dominantEmotion: 'laugh' }])
-      );
-      info.mockRestore();
-    });
-
-    it('影の結果が空なら感情なしの集約で比較ログを出す', async () => {
-      mockDecisionsGetScores.mockResolvedValue([]);
-
-      await runQuickClipBatch({ ...input, openAiApiKey: 'sk-test-key' });
-
-      expect(mockAggregate).toHaveBeenCalledWith([], [], 120);
-    });
   });
 
   it('openAiApiKey が指定されても transcribe が空配列を返した場合、getScores は呼ばれない', async () => {
