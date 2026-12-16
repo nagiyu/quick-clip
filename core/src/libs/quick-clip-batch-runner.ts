@@ -18,7 +18,6 @@ import { createOpenAIClient } from './openai-client.js';
 import { TranscriptionService } from './transcription.service.js';
 import type { TranscriptSegment } from './transcription.service.js';
 import { EmotionHighlightService } from './emotion-highlight.service.js';
-import { DecisionsEmotionHighlightService } from './decisions-emotion-highlight.service.js';
 import { sleep, toErrorMessage } from '@nagiyu/common';
 import { createUsageRepository } from '../repositories/factory.js';
 import { UsageService } from './usage.service.js';
@@ -230,23 +229,6 @@ type BuildHighlightsResult = {
   aiSucceeded: boolean;
 };
 
-/** 感情分析の方式を見比べるため、見どころを 1 行で出す。 */
-const logHighlightsForComparison = (
-  jobId: string,
-  method: 'responses' | 'decisions',
-  highlights: { startSec: number; endSec: number; source: string; dominantEmotion?: string }[]
-): void => {
-  const compact = highlights.map((h) => ({
-    startSec: h.startSec,
-    endSec: h.endSec,
-    source: h.source,
-    dominantEmotion: h.dominantEmotion,
-  }));
-  console.info(
-    `[buildHighlights] 見どころの比較: jobId=${jobId} method=${method} highlights=${JSON.stringify(compact)}`
-  );
-};
-
 const buildHighlights = async (
   jobId: string,
   localPath: string,
@@ -334,25 +316,11 @@ const buildHighlights = async (
   );
 
   let emotionScores: EmotionHighlightScore[] = [];
-  let shadowScores: EmotionHighlightScore[] = [];
   if (openAiApiKey && segments.length > 0) {
     progress.emotionScoring = { status: 'in_progress' };
     await updateAnalysisProgress(jobId, { ...progress }, tableName, awsRegion);
 
     const openAiClient = createOpenAIClient(openAiApiKey);
-    // Decisions 方式は比べるための影で、見どころにも進捗にも使わない。
-    // 失敗は握って警告のログだけを残し、実際に使う方式の結果を待たせない
-    const shadowPromise: Promise<EmotionHighlightScore[]> = new DecisionsEmotionHighlightService(
-      openAiClient
-    )
-      .getScores(segments, emotionFilter ?? 'any')
-      .catch((error: unknown) => {
-        console.warn(
-          `[buildHighlights] Decisions 方式の感情分析に失敗しました: jobId=${jobId}`,
-          error
-        );
-        return [] as EmotionHighlightScore[];
-      });
 
     try {
       const emotionService = new EmotionHighlightService(openAiClient);
@@ -383,8 +351,6 @@ const buildHighlights = async (
         context: { jobId, stage: 'emotionScoring' },
       });
     }
-
-    shadowScores = await shadowPromise;
   }
 
   const aggregationService = new HighlightAggregationService();
@@ -392,14 +358,6 @@ const buildHighlights = async (
     emotionScores.length > 0
       ? aggregationService.aggregate(motionScores, volumeScores, duration, emotionScores)
       : aggregationService.aggregate(motionScores, volumeScores, duration);
-  if (openAiApiKey && segments.length > 0) {
-    const shadowExtracted =
-      shadowScores.length > 0
-        ? aggregationService.aggregate(motionScores, volumeScores, duration, shadowScores)
-        : aggregationService.aggregate(motionScores, volumeScores, duration);
-    logHighlightsForComparison(jobId, 'responses', extracted);
-    logHighlightsForComparison(jobId, 'decisions', shadowExtracted);
-  }
   const sortedByStartSec = extracted.slice().sort((a, b) => a.startSec - b.startSec);
   const highlights = sortedByStartSec.map((item, index) => ({
     highlightId: randomUUID(),

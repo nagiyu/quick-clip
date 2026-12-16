@@ -4,14 +4,12 @@ sources:
   - core/src/libs/quick-clip-batch-runner.ts
   - core/src/libs/transcription.service.ts
   - core/src/libs/emotion-highlight.service.ts
-  - core/src/libs/decisions-emotion-highlight.service.ts
-  - core/src/libs/emotion-scoring-shared.ts
   - core/src/libs/usage.service.ts
   - web/src/app/api/jobs/route.ts
   - web/src/app/api/jobs/[jobId]/complete-upload/route.ts
   - web/src/app/page.tsx
   - web/src/app/jobs/[jobId]/page.tsx
-sources_hash: 7961244423f481b3861e886dc1c03b596d58122df2db63fb397b0569e38b0ce5
+sources_hash: 67d294a5a0758a858579b9e98c09a6929d4bdc653fbbbb0398b14adf8af3ef0e
 ---
 
 # AI 解析
@@ -23,7 +21,7 @@ OpenAI を使う 2 つの処理、[文字起こし](./transcript.md)と感情分
 | 処理 | 内容 |
 |---|---|
 | 文字起こし | 音声を発話の区間に分け、`gpt-transcribe` (日本語) でテキストにする |
-| 感情分析 | 文字起こしの各行に、`laugh`、`excite`、`touch`、`tension` の 4 つの感情を 0.0〜1.0 で付ける。モデルは `gpt-5.6-luna`。採点の指示は、ゲーム実況の文字起こしとして書いている。比べるために、Decisions API の方式 (モデル `gpt-6-luna`) も同じ行に対して走らせるが、結果はログに出すだけで、見どころには使わない |
+| 感情分析 | 文字起こしの各行に、`laugh`、`excite`、`touch`、`tension` の 4 つの感情を 0.0〜1.0 で付ける。Decisions API (モデル `gpt-6-luna`) で、行ごと・感情ごとの「その感情が表れているか」という問い (predicate) を投げ、答えの確率を感情スコアにする。問いの指示は、ゲーム実況の文字起こしとして書いている |
 
 - 感情分析が各行に付ける 4 つの値を、感情スコアと呼ぶ。見どころの強さは、感情フィルターに応じて、この値から決まる
     - 感情フィルターは、見どころの抽出で重視する感情の指定。`laugh`、`excite`、`touch`、`tension` のいずれかなら、その感情の値を強さにする。`any` (既定) なら、4 つの感情の最大値を強さにする。どの場合も、感情が根拠の見どころには、一番高い感情が `dominantEmotion` として付く ([見どころ](./highlight.md))
@@ -39,6 +37,5 @@ OpenAI を使う 2 つの処理、[文字起こし](./transcript.md)と感情分
 
 ## 理由
 
-- 感情分析の結果は、構造化出力 (スキーマを指定した出力) で受ける。感情ごとの値が型のそろった形で返るので、文字列を解釈し直さずに、見どころの強さに使える
-- Decisions API の方式は、見どころに使う方式と比べるための影で、見どころには使わない。同じ動画を 2 回流すと文字起こしが揺れて差が混ざるので、同じ文字起こしに対して 1 回の処理の中で並べ、強さの同点の割合、処理時間、取りこぼし、選ばれた見どころをログで比べる。失敗しても、ジョブにも見どころに使う方式の結果にも響かせない ([抽出バッチ](../batch/extract.md))
+- 感情分析は、行ごと・感情ごとの問いの確率で答えさせる。確率は数値で返るので、文字列を解釈し直さずに、見どころの強さに使える。秒数はモデルに書かせず、入力の行から引くので、行とスコアの結び付けがずれない ([抽出バッチ](../batch/extract.md))
 - AI 解析が失敗しても、その処理を飛ばして続ける。AI の呼び出しは、API キーがない、通信や API の失敗など、ジョブの外の理由で失敗しうる。それで動画の処理全体を失敗にせず、映像と音量だけで見どころを出せる。API キーを持たないローカルやテストの環境でも、同じ経路で動く
