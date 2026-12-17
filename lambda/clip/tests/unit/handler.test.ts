@@ -1,6 +1,8 @@
 const mockSend = jest.fn();
 const mockUpdate = jest.fn();
 const mockSpawn = jest.fn();
+const mockProbeVideoCodec = jest.fn();
+const mockBuildClipCodecArgs = jest.fn();
 const mockGetSignedUrl = jest.fn();
 const mockMkdir = jest.fn();
 const mockRm = jest.fn();
@@ -37,6 +39,8 @@ jest.mock('@aws-sdk/lib-dynamodb', () => ({
 
 jest.mock('@nagiyu/quick-clip-core', () => ({
   createHighlightRepository: jest.fn(() => ({ update: mockUpdate })),
+  FfmpegVideoAnalyzer: jest.fn(() => ({ probeVideoCodec: mockProbeVideoCodec })),
+  buildClipCodecArgs: (...args: unknown[]) => mockBuildClipCodecArgs(...args),
 }));
 
 jest.mock('@nagiyu/aws', () => ({
@@ -91,6 +95,10 @@ describe('clip lambda handler', () => {
     mockGetSignedUrl.mockResolvedValue('https://example.com/input.mp4');
 
     mockSend.mockResolvedValue({});
+    mockProbeVideoCodec.mockResolvedValue('h264');
+    mockBuildClipCodecArgs.mockImplementation((codec: string | null) =>
+      codec === 'h264' ? ['-c', 'copy'] : ['-c:v', 'libx264']
+    );
 
     mockSpawn.mockImplementation(() => ({
       stderr: {
@@ -109,6 +117,29 @@ describe('clip lambda handler', () => {
     const result = await handler(baseEvent);
     expect(result).toEqual({ clipStatus: 'GENERATED' });
     expect(mockUpdate).toHaveBeenCalledWith('job-1', 'h-1', { clipStatus: 'GENERATED' });
+  });
+
+  it('元の動画の映像の形式に応じた引数で切り出す', async () => {
+    mockProbeVideoCodec.mockResolvedValue('hevc');
+
+    const { handler } = await import('../../src/handler.js');
+    await handler(baseEvent);
+
+    expect(mockProbeVideoCodec).toHaveBeenCalledWith('https://example.com/input.mp4');
+    expect(mockBuildClipCodecArgs).toHaveBeenCalledWith('hevc');
+    expect(mockSpawn).toHaveBeenCalledWith('ffmpeg', [
+      '-hide_banner',
+      '-ss',
+      '1',
+      '-t',
+      '2',
+      '-i',
+      'https://example.com/input.mp4',
+      '-c:v',
+      'libx264',
+      '-y',
+      expect.stringContaining('/job-1/h-1.mp4'),
+    ]);
   });
 
   it('異常系ではFAILEDへ更新して例外を送出する', async () => {

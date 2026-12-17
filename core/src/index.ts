@@ -44,6 +44,7 @@ export { FfmpegVideoAnalyzer } from './libs/ffmpeg-video-analyzer.js';
 export { MotionHighlightService } from './libs/motion-highlight.service.js';
 export { VolumeHighlightService } from './libs/volume-highlight.service.js';
 export { FfmpegClipSplitter } from './libs/ffmpeg-clip-splitter.js';
+export { buildClipCodecArgs } from './libs/clip-encoding.js';
 export { selectJobDefinition } from './libs/job-definition-selector.js';
 export {
   BATCH_JOB_ENV_NAMES,

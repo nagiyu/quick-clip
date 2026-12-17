@@ -11,6 +11,7 @@ import { JobService } from './job.service.js';
 import type { AnalysisProgress, BatchStage, Highlight, Job } from '../types.js';
 import type { EmotionFilter, EmotionHighlightScore } from './highlight-extractor.service.js';
 import { FfmpegVideoAnalyzer } from './ffmpeg-video-analyzer.js';
+import { buildClipCodecArgs } from './clip-encoding.js';
 import { MotionHighlightService } from './motion-highlight.service.js';
 import { VolumeHighlightService } from './volume-highlight.service.js';
 import { createHighlightRepository, createJobRepository } from '../repositories/factory.js';
@@ -169,6 +170,9 @@ const generateClips = async (
 ): Promise<void> => {
   console.info(`[generateClips] 開始: jobId=${jobId} count=${highlights.length}`);
   const s3Client = getS3Client(awsRegion);
+  const videoCodec = await new FfmpegVideoAnalyzer().probeVideoCodec(localVideoPath);
+  const codecArgs = buildClipCodecArgs(videoCodec);
+  console.info(`[generateClips] 映像の形式: jobId=${jobId} videoCodec=${videoCodec ?? '不明'}`);
 
   await Promise.all(
     highlights.map(async (highlight) => {
@@ -186,8 +190,7 @@ const generateClips = async (
           String(duration),
           '-i',
           localVideoPath,
-          '-c',
-          'copy',
+          ...codecArgs,
           '-y',
           outputPath,
         ]);

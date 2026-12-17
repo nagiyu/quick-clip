@@ -7,7 +7,7 @@ sources:
   - web/src/app/api/jobs/[jobId]/highlights/[highlightId]/route.ts
   - web/src/app/api/jobs/[jobId]/highlights/[highlightId]/regenerate/route.ts
   - web/src/app/api/jobs/[jobId]/download/route.ts
-sources_hash: ca15840b501d19375169ea68baa19e03c0f2cf623fa1398a7b89e7da08a262e1
+sources_hash: 5f07b6164813ea0e5f65fd8eb58f45e9f83c40d5124051d2a9443c77cccffaa6
 ---
 
 # ワーカーの実行環境
@@ -30,8 +30,8 @@ Web から非同期で起動する 2 つの Lambda 関数 (clip-regenerate と z
 
 | 項目 | clip-regenerate | zip-generator |
 |---|---|---|
-| メモリ | 2,048 MB | 1,024 MB |
-| タイムアウト | 300 秒 | 120 秒 |
+| メモリ | 4,096 MB | 1,024 MB |
+| タイムアウト | 900 秒 | 120 秒 |
 | 一時ストレージ (`/tmp`) | 10,240 MiB | 指定なし (既定) |
 | 非同期呼び出しの再試行 | 0 回 | 指定なし (AWS の既定) |
 | エラー履歴への書き込み | 既定のまま (有効) | 既定のまま (有効) |
@@ -41,6 +41,7 @@ Web から非同期で起動する 2 つの Lambda 関数 (clip-regenerate と z
 - 実行ロールは渡さず、CDK が作る。ログの書き込みなどの権限は共通部品に従う
 - clip-regenerate のイメージは、Lambda の Node.js 26 のベースイメージに、静的ビルドの FFmpeg 6.1.1 (ダイジェストで固定) を足したもの
 - zip-generator のイメージは、Lambda の Node.js 26 のベースイメージだけ
+- clip-regenerate のメモリとタイムアウトは、映像が H.264 以外の動画を再エンコードして切り出せるように取っている。Lambda は CPU をメモリに比例して割り当てるため、メモリで CPU を確保する。タイムアウトは Lambda の上限 ([クリップ再生成](../batch/clip-regenerate.md))
 
 ## 環境変数
 

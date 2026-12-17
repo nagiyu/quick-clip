@@ -1,7 +1,7 @@
 import type { Highlight } from '@/types/quick-clip';
 
 /** クリップ作り直しの Lambda のタイムアウト (ミリ秒) */
-const CLIP_REGENERATE_LAMBDA_TIMEOUT_MS = 300 * 1000;
+const CLIP_REGENERATE_LAMBDA_TIMEOUT_MS = 900 * 1000;
 
 /**
  * Lambda のタイムアウトに足す余裕 (ミリ秒)

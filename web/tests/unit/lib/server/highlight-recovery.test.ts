@@ -20,11 +20,11 @@ const buildHighlight = (overrides: Partial<Highlight> = {}): Highlight => ({
 });
 
 describe('findStuckGeneratingHighlights', () => {
-  it('止まったとみなす時間は、Lambda のタイムアウト 300 秒に余裕 60 秒を足した 360 秒', () => {
-    expect(CLIP_GENERATING_STALE_MS).toBe(360000);
+  it('止まったとみなす時間は、Lambda のタイムアウト 900 秒に余裕 60 秒を足した 960 秒', () => {
+    expect(CLIP_GENERATING_STALE_MS).toBe(960000);
   });
 
-  it('GENERATING にしてから 360 秒を過ぎたものを返す', () => {
+  it('GENERATING にしてから 960 秒を過ぎたものを返す', () => {
     const stuck = buildHighlight({
       clipGeneratingStartedAt: NOW - CLIP_GENERATING_STALE_MS - 1,
     });
