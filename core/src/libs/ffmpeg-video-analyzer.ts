@@ -199,6 +199,17 @@ export class FfmpegVideoAnalyzer {
       : { durationSec: FALLBACK_DURATION_SEC, measured: false };
   }
 
+  /**
+   * 動画の最初の映像の形式を返す (ffmpeg の表記。例: h264, hevc)。
+   * 入力は、ファイルのパスでも URL でもよい。
+   *
+   * @returns 映像が無いか、読めなかったときは null
+   */
+  public async probeVideoCodec(videoFilePath: string): Promise<string | null> {
+    const stderr = await this.runFfmpeg(['-hide_banner', '-i', videoFilePath]);
+    return stderr.match(/Stream #\d+:\d+.*?: Video: (\w+)/)?.[1] ?? null;
+  }
+
   public async detectUniformIntervals(videoFilePath: string): Promise<UniformInterval[]> {
     const [darkStderr, brightStderr] = await Promise.all([
       this.runFfmpeg([

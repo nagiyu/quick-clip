@@ -19,6 +19,7 @@ const mockAnalyzeVolume = jest.fn();
 const mockTranscribe = jest.fn();
 const mockGetScores = jest.fn();
 const mockSpawn = jest.fn();
+const mockProbeVideoCodec = jest.fn();
 const mockPutObjectCommand = jest.fn().mockImplementation((input: unknown) => input);
 const TEST_ERRORS = {
   NO_SUCH_KEY: { name: 'NoSuchKey', Code: 'NoSuchKey' } as const,
@@ -114,6 +115,7 @@ jest.mock('../../../src/libs/volume-highlight.service.js', () => ({
 jest.mock('../../../src/libs/ffmpeg-video-analyzer.js', () => ({
   FfmpegVideoAnalyzer: jest.fn().mockImplementation(() => ({
     measureDuration: mockMeasureDuration,
+    probeVideoCodec: mockProbeVideoCodec,
   })),
 }));
 
@@ -185,6 +187,7 @@ describe('runQuickClipBatch', () => {
     mockSwitchToNoAiForJob.mockResolvedValue(undefined);
     mockTranscribe.mockResolvedValue([]);
     mockGetScores.mockResolvedValue([]);
+    mockProbeVideoCodec.mockResolvedValue('h264');
     mockSpawn.mockImplementation(() => ({
       stderr: { on: jest.fn() },
       on: jest.fn().mockImplementation((event: string, handler: (code: number) => void) => {
@@ -535,6 +538,37 @@ describe('runQuickClipBatch', () => {
     expect(mockCreateMany).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ clipStatus: 'GENERATED' })])
     );
+  });
+
+  it('映像が H.264 以外なら、クリップの映像を H.264 に再エンコードすること', async () => {
+    mockS3Send.mockResolvedValue({ Body: { pipe: jest.fn() } });
+    mockProbeVideoCodec.mockResolvedValue('hevc');
+    mockAggregate.mockReturnValue([{ startSec: 0, endSec: 5, source: 'motion' }]);
+
+    await expect(runQuickClipBatch(input)).resolves.toBeUndefined();
+
+    expect(mockProbeVideoCodec).toHaveBeenCalledWith('/tmp/quick-clip/job-1/input.mp4');
+    expect(mockSpawn).toHaveBeenCalledWith('ffmpeg', [
+      '-hide_banner',
+      '-ss',
+      '0',
+      '-t',
+      '5',
+      '-i',
+      '/tmp/quick-clip/job-1/input.mp4',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '20',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'copy',
+      '-y',
+      expect.stringContaining('/tmp/quick-clip/job-1/clips/'),
+    ]);
   });
 
   it('openAiApiKey が指定された場合、感情分析を実行して aggregate に emotionScores を渡す', async () => {

@@ -1,9 +1,11 @@
 ---
 sources:
   - lambda/clip/src/handler.ts
+  - core/src/libs/clip-encoding.ts
+  - core/src/libs/ffmpeg-video-analyzer.ts
   - infra/lib/lambda-stack.ts
   - infra/lib/monitoring-stack.ts
-sources_hash: 8680082d6f67cc56a19f7f62026f2658c544a8efba7c94c49c5b7607b4ef39d4
+sources_hash: 8533c8b09e55f679a2f6319f61a5ce3504e3e4d997dda263398f64be4b079265
 ---
 
 # クリップ再生成 (clip-regenerate)
@@ -30,7 +32,7 @@ flowchart TD
 | 手順 | 内容 |
 |---|---|
 | ② 元の動画 | `uploads/{jobId}/input.mp4` への、有効 3,600 秒の署名付き URL。動画はダウンロードせず、FFmpeg が URL から読む |
-| ③ 切り出し | `ffmpeg -ss {startSec} -t {endSec - startSec} -i {URL} -c copy` (再エンコードなし)。出力は `/tmp/quick-clip/clip/{リクエストごとの UUID}/{jobId}/{highlightId}.mp4` |
+| ③ 切り出し | 元の動画の最初の映像の形式を `ffmpeg -i {URL}` で読み、`ffmpeg -ss {startSec} -t {endSec - startSec} -i {URL}` で切り出す。映像が H.264 なら写し、それ以外は H.264 に再エンコードする。引数と理由は[抽出バッチ](./extract.md)の切り出しと同じ。出力は `/tmp/quick-clip/clip/{リクエストごとの UUID}/{jobId}/{highlightId}.mp4` |
 | ④ 保存 | `outputs/{jobId}/clips/{highlightId}.mp4` に上書きする |
 | ⑤ 更新 | 見どころの `clipStatus` を `GENERATED` にする。ほかの項目は変えない |
 

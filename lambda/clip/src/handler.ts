@@ -12,7 +12,11 @@ import {
   createPresignedDownloadUrl,
 } from '@nagiyu/aws';
 import { requireEnv } from '@nagiyu/common';
-import { createHighlightRepository } from '@nagiyu/quick-clip-core';
+import {
+  buildClipCodecArgs,
+  createHighlightRepository,
+  FfmpegVideoAnalyzer,
+} from '@nagiyu/quick-clip-core';
 
 const ERROR_MESSAGES = {
   INVALID_INPUT: '入力値が不正です',
@@ -79,6 +83,9 @@ const splitClip = async (
   endSec: number
 ): Promise<void> => {
   const duration = endSec - startSec;
+  const codecArgs = buildClipCodecArgs(
+    await new FfmpegVideoAnalyzer().probeVideoCodec(sourceVideoUrl)
+  );
   await mkdir(dirname(outputPath), { recursive: true });
   await new Promise<void>((resolve, reject) => {
     const ffmpeg = spawn('ffmpeg', [
@@ -89,8 +96,7 @@ const splitClip = async (
       String(duration),
       '-i',
       sourceVideoUrl,
-      '-c',
-      'copy',
+      ...codecArgs,
       '-y',
       outputPath,
     ]);

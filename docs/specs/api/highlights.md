@@ -9,7 +9,7 @@ sources:
   - web/src/lib/api-error-reporting.ts
   - core/src/libs/highlight.service.ts
   - core/src/libs/domain-error-messages.ts
-sources_hash: fe6c8b6d452171fb00585421660cdfbe936d54102da80b0fac86b0838554e0f8
+sources_hash: 8e53f5911db272128c8293bba25eafec2e0113b2d2c4175728c840a339b9add2
 ---
 
 # 見どころ API
@@ -36,7 +36,7 @@ sources_hash: fe6c8b6d452171fb00585421660cdfbe936d54102da80b0fac86b0838554e0f8
 
 復旧 (`POST .../recover`)。本文はない。
 
-- `GENERATING` のまま、`clipGeneratingStartedAt` から 360 秒を過ぎた見どころを `FAILED` にする。`clipGeneratingStartedAt` がない見どころは対象にしない。出力は 200 で `{ recoveredHighlightIds }`。対象がなければ空の配列
+- `GENERATING` のまま、`clipGeneratingStartedAt` から 960 秒を過ぎた見どころを `FAILED` にする。`clipGeneratingStartedAt` がない見どころは対象にしない。出力は 200 で `{ recoveredHighlightIds }`。対象がなければ空の配列
 - 画面は、一覧を取るたびに、先にこれを呼ぶ
 
 更新 (`PATCH`)。本文は JSON オブジェクトで、次の項目のうち 1 つ以上。
@@ -103,7 +103,7 @@ flowchart TD
 - 作り直しの最中の見どころには、時刻の更新も作り直しも重ねず、409 で断る。作り直しが重なると、同じ S3 のキーへの書き込みが競合し、古い内容が最後に残りうるため。採否だけの更新は、クリップを作り直さないので、作り直しの最中でも受ける
 - 作り直しの Lambda は、完了のときに `GENERATED` へ更新する。そのため、起動より先に `GENERATING` にする。起動のあとに更新すると、短い作り直しでは、Lambda の完了を `GENERATING` で上書きしかねない
 - Lambda の起動に失敗したときは、`FAILED` にする。`GENERATING` のまま残すと、誰も完了させず、以降の変更も 409 で受け付けられなくなるため。時刻の更新では、保存した見どころを 200 で返して Admin に報告し、作り直しでは 500 にする
-- 復旧の 360 秒は、Lambda のタイムアウト (300 秒) に 60 秒を足した値。非同期の起動はキューで待ってから動き出し、`GENERATING` の時刻は Web が起動を頼んだ時点で記録するため、Lambda が実際に動き始めるのはそれより後になる。タイムアウトちょうどで見切ると、まだ動いている作り直しを失敗扱いにしかねない
+- 復旧の 960 秒は、Lambda のタイムアウト (900 秒) に 60 秒を足した値。非同期の起動はキューで待ってから動き出し、`GENERATING` の時刻は Web が起動を頼んだ時点で記録するため、Lambda が実際に動き始めるのはそれより後になる。タイムアウトちょうどで見切ると、まだ動いている作り直しを失敗扱いにしかねない
 - `clipGeneratingStartedAt` がない見どころは、復旧の対象にしない。いつから `GENERATING` なのか分からず、作り直しの最中のものを誤って失敗扱いにしかねないため
 - 時刻を含む更新は、本文の `status` によらず、採否を `unconfirmed` にする。採否は作り直す前のクリップを見て付けたもので、作り直したクリップにはまだ誰も採否を付けていないため。本文の `status` を使うかどうかを、保存済みの採否で変えない
 - 終了を動かさない更新は、動画の長さの上限を見ない。保存済みの終了がジョブの `durationSec` を超えている見どころがありうるが、その採否や開始の調整まで止めないため

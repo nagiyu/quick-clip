@@ -86,7 +86,7 @@ describe('POST /api/jobs/[jobId]/highlights/recover', () => {
 
   const callPost = (jobId = 'job-1') => POST({} as Request, { params: Promise.resolve({ jobId }) });
 
-  it('正常系: 360 秒を過ぎた GENERATING だけを FAILED にし、その ID を返す', async () => {
+  it('正常系: 960 秒を過ぎた GENERATING だけを FAILED にし、その ID を返す', async () => {
     mockGetHighlights.mockResolvedValue([
       buildHighlight('stuck', { clipGeneratingStartedAt: NOW - CLIP_GENERATING_STALE_MS - 1 }),
       buildHighlight('boundary', { clipGeneratingStartedAt: NOW - CLIP_GENERATING_STALE_MS }),

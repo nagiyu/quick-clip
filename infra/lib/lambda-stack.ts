@@ -173,8 +173,10 @@ export class LambdaStack extends LambdaStackBase {
       serviceName: 'quick-clip',
       deployEnvironment: environment,
       repository: clipLambdaRepository,
-      memorySize: 2048,
-      timeout: cdk.Duration.seconds(300),
+      // 元の動画の映像が H.264 以外のときは再エンコードするため、CPU (メモリに比例) と時間を取る。
+      // タイムアウトを変えるときは、Web が GENERATING を止まったとみなす時間も合わせる
+      memorySize: 4096,
+      timeout: cdk.Duration.seconds(900),
       ephemeralStorageSize: cdk.Size.mebibytes(10240),
       // 再試行は起動時の古い開始・終了で走り、後から変えた内容を上書きしうるため行わない。
       // 失敗したクリップは画面の作り直しの操作で再開する

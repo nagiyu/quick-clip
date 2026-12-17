@@ -3,7 +3,7 @@ sources:
   - lambda/zip/src/handler.ts
   - infra/lib/lambda-stack.ts
   - infra/lib/monitoring-stack.ts
-sources_hash: 2cc2062464dabf1526b63c32e5f93fcf9be7d8e2117445c77109b8fae628c570
+sources_hash: efc056df0358b6b606967dbfcdf50109e8094b877740feb2d1c2305f3a33c49b
 ---
 
 # ZIP 生成 (zip-generate)

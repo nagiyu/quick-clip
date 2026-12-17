@@ -271,6 +271,40 @@ describe('FfmpegVideoAnalyzer', () => {
     ]);
   });
 
+  it('probeVideoCodec: 最初の映像の形式を返し、-i だけで呼ぶ', async () => {
+    spawnMock.mockReturnValue(
+      createFfmpegProcessMock(
+        [
+          "Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'input.mp4':",
+          '  Duration: 00:00:20.00, start: 0.000000, bitrate: 3300 kb/s',
+          '  Stream #0:0[0x1](und): Video: hevc (Main) (hev1 / 0x31766568), yuv420p(tv), 1920x1080, 60 fps',
+          '  Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, mono, fltp',
+          'At least one output file must be specified',
+        ].join('\n'),
+        1
+      )
+    );
+
+    const analyzer = new FfmpegVideoAnalyzer();
+
+    await expect(analyzer.probeVideoCodec('https://example.com/input.mp4')).resolves.toBe('hevc');
+    expect(spawnMock).toHaveBeenCalledWith('ffmpeg', [
+      '-hide_banner',
+      '-i',
+      'https://example.com/input.mp4',
+    ]);
+  });
+
+  it('probeVideoCodec: 映像が無いときは null を返す', async () => {
+    spawnMock.mockReturnValue(
+      createFfmpegProcessMock('  Stream #0:0(und): Audio: aac (LC), 44100 Hz, mono, fltp', 1)
+    );
+
+    const analyzer = new FfmpegVideoAnalyzer();
+
+    await expect(analyzer.probeVideoCodec('/tmp/input.mp4')).resolves.toBeNull();
+  });
+
   it('measureDuration: Duration 行から実際の長さを読む', async () => {
     spawnMock.mockReturnValue(
       createFfmpegProcessMock('  Duration: 01:02:03.50, start: 0.000000, bitrate: 1000 kb/s', 1)
