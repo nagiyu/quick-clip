@@ -20,14 +20,14 @@
     "diff:prod": "npx cdk diff --context env=prod"
   },
   "dependencies": {
-    "@nagiyu/infra-common": "^0.5.0",
+    "@nagiyu/infra-common": "^0.5.1",
     "aws-cdk-lib": "^2.277.0",
     "constructs": "^10.6.0",
     "source-map-support": "^0.5.21"
   },
   "devDependencies": {
-    "@nagiyu/eslint-config": "^0.2.0",
-    "@nagiyu/toolchain": "^0.3.0",
+    "@nagiyu/eslint-config": "^0.2.1",
+    "@nagiyu/toolchain": "^0.4.0",
     "aws-cdk": "^2.1143.0"
   },
   "engines": {
