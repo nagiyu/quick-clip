@@ -13,7 +13,7 @@
   },
   "devDependencies": {
     "@jest/types": "^30.3.0",
-    "@nagiyu/eslint-config": "^0.2.0",
+    "@nagiyu/eslint-config": "^0.2.1",
     "@nagiyu/toolchain": "^0.3.0",
     "@nagiyu/tsconfig": "^0.2.0",
     "@playwright/test": "1.65.2",

@@ -14,7 +14,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@nagiyu/aws": "^0.4.0",
+    "@nagiyu/aws": "^0.4.1",
     "@nagiyu/quick-clip-core": "*"
   }
 }
