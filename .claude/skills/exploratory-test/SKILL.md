@@ -44,7 +44,7 @@ description: Quick Clip の探索的テストの、サービスに固有の部�
     AWS_SECRET_ACCESS_KEY=fakesecret
     AWS_REGION=us-east-1
     DYNAMODB_TABLE_NAME / S3_BUCKET=qc-bucket / BATCH_JOB_QUEUE_ARN / BATCH_JOB_DEFINITION_PREFIX
-    CLIP_REGENERATE_FUNCTION_NAME / ZIP_GENERATOR_FUNCTION_NAME=ダミー
+    CLIP_REGENERATE_FUNCTION_NAME / ZIP_GENERATOR_FUNCTION_NAME=ダミー (それぞれ名前に clip / zip を含める。偽のサーバーは関数名の部分一致で、作り直しと ZIP を見分ける)
     AUTH_SECRET=ダミー
     NEXT_PUBLIC_AUTH_URL=ダミーの URL (空だと「ログインする」「プランを見る」が相対パスになり、404 になる)
     ```
@@ -62,13 +62,15 @@ description: Quick Clip の探索的テストの、サービスに固有の部�
 - `dominantEmotion` は `laugh` / `excite` / `touch` / `tension` のどれか。範囲外の値が 1 件でもあると、見どころの一覧 API 全体が 500 になる。
 - 文字起こしは `putObject {key,body}`。状態の遷移は `setBatch`、障害注入は `behavior {ddbFail,lambdaFail,s3PutFail,noEtagExpose,clipDelayMs,zipDelayMs}`。
 - ジョブの状態は DynamoDB の `BatchJobID` と Batch の DescribeJobs で決まる。ポーリング間隔は、処理中画面が 5 秒、見どころが 3 秒、ZIP が 3 秒。
-- `tests/fixtures/sample.mp4` は 14 バイトのダミー。マルチパートを試すなら、100MB 以上のファイルを作業ディレクトリに作り、使い終わったら消す。
-- 広告は `NEXT_PUBLIC_VAST_TAG_URL` を付けて再起動する (コンパイル時に埋め込まれる)。`page.route('https://imasdk.googleapis.com/**')` で abort や hang を制御する。
+- `tests/fixtures/sample.mp4` は 14 バイトのダミー。長さを読めないので、動画の長さの判定を素通りする。マルチパートを試すなら、100MB 以上のファイルを作業ディレクトリに作り、使い終わったら消す。
+- 広告は `NEXT_PUBLIC_VAST_TAG_URL` を付けて再起動する (コンパイル時に埋め込まれる)。`page.route('https://imasdk.googleapis.com/**')` で abort や hang を制御する。同じ `page.route` で偽の `window.google.ima` を返すスクリプトを fulfill すると、`AdsManager.init` の引数や広告の完了のイベントを操れる。
 - 見どころ画面は PC のみの仕様。採否のラジオは楽観更新ではないので、`check()` ではなく `click()`。
 - `AUTH_SECRET` にダミーの値を渡す。無いと `/api/auth/session` が毎回 500 になり、コンソールがエラーで埋まる (匿名での利用は動く)。
 - `putObject` の `key` は、先頭にバケット名を付ける (`qc-bucket/outputs/<jobId>/transcript.json`)。付けないと NoSuchKey になり、文字起こしは空で返る。
 - 偽のサーバーは UpdateItem の `ADD` に対応していない。利用回数が増えないので、利用上限の画面は `page.route` で `/api/usage` と `/api/jobs` をモックして見る。
 - `s3PutFail` は単一の PUT にだけ効き、マルチパートの UploadPart には効かない。
+- 偽の S3 は、GET の `response-content-disposition` を無視して `Content-Disposition` を返さない。ブラウザで落とした ZIP の保存名は `clips.zip` になるので、保存名は `GET /api/jobs/<jobId>/download` の `downloadUrl` のクエリで見る。
+- ZIP を準備している間のボタンは、アクセシブルネームが空になり、`getByRole('button', { name: /ZIP/ })` に当たらない。`button[aria-busy]` で取る。
 - `seedJob` の `analysisProgress` は、オブジェクトで渡すか省く。文字列 (`"50"`) を渡すと、そのジョブの API がすべて壊れる (取得は 404、ほかは 500)。
 - 画面には、Next のルートのアナウンサーとして、空の `[role=alert]` がいつもある。エラーの文は `.MuiAlert-message` で取る。
 - 動画の長さの判定は、`ffmpeg -f lavfi -i color=c=black:s=64x36:r=1 -t 3700 -c:v libx264 -preset ultrafast <作業ディレクトリ>/long.mp4` で作る、約 50KB の 62 分の動画で試せる。headless の chromium でも長さを読める。
